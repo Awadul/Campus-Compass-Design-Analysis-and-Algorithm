@@ -225,3 +225,49 @@ Fewest stops, Road works: 4 stops, 19 min, Main Gate → Admin Block → Parking
 - The lab times the whole all-pairs pass for each algorithm. BFS in the lab is "BFS from every place", which is not the same computation as Floyd–Warshall or Johnson; it is included to compare the three algorithms named in the course.
 - The scaling test uses generated connected maps with about 4 roads per place and one fixed seed per size. A different road density or shape changes the exact times, but not the growth classes. Timings come from one machine and browser; compare ratios, not absolute milliseconds.
 - On large maps, BFS in the lab still means "BFS from every place" (the all-pairs stop count), so its cost grows with `V` as well as with `E`.
+
+---
+
+## 7. Usage
+
+### Web app
+
+Run `python -m http.server 5500 --bind 127.0.0.1` in the project folder, then open `http://127.0.0.1:5500/index.html`. The app also opens directly from `index.html`.
+
+### Command-line demo (`main.py`)
+
+`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints three results:
+
+1. the fastest route and its time (Floyd–Warshall),
+2. the fewest-stops route and the real minutes of that path (BFS),
+3. the Floyd–Warshall vs Johnson check on every place pair.
+
+Run it from the project folder:
+
+```
+python main.py
+```
+
+Output:
+
+```
+Campus Compass - command-line demo
+Map: 11 places, 19 roads (19 open)
+Scenario: Normal
+Trip: Main Gate -> Cafeteria
+
+Fastest route (Floyd-Warshall, all-pairs):
+  Main Gate -> Admin Block -> Library -> Cafeteria
+  Time: 17 min   Stops: 4
+
+Fewest-stops route (BFS):
+  Main Gate -> Admin Block -> Library -> Cafeteria
+  Stops: 4 (3 roads)   Time: 17 min
+
+Floyd-Warshall vs Johnson:
+  Place pairs: 121
+  Same time:   121
+  Result: agree on all 121 place pairs
+```
+
+The demo solves one fixed trip on the default map. The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.

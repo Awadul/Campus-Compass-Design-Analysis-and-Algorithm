@@ -20,6 +20,12 @@ python -m http.server 5500 --bind 127.0.0.1
 
 Then open `http://127.0.0.1:5500/index.html`.
 
+For a quick command-line check of the same algorithms:
+
+```
+python main.py
+```
+
 ## Files
 
 | File | Purpose |
@@ -28,6 +34,7 @@ Then open `http://127.0.0.1:5500/index.html`.
 | `styles.css` | Styling |
 | `app.js` | Map data, scenario rules, algorithms, trace and scaling test |
 | `REPORT.md` | Course report: problem, correctness, complexity, timings and limits |
+| `main.py` | Command-line demo: solves the default map with BFS, Floyd–Warshall and Johnson |
 | `slides.html` | Source of the presentation slides (16:9 pages, prints to PDF) |
 | `Campus-Compass-Slides.pdf` | Presentation slides for the defence: context, pretext, intent and solution (19 pages) |
 
