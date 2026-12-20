@@ -1,0 +1,227 @@
+# Campus Compass — DAA Course Project Report
+
+**Project:** Campus Compass, an interactive campus route planner
+**Course topic area:** Graph algorithms, shortest paths, all-pairs shortest paths
+**Algorithms used:** BFS, Floyd–Warshall, Johnson (Bellman–Ford reweighting + Dijkstra)
+
+---
+
+## 1. Problem statement
+
+A campus has places (gates, blocks, hostels, car parks) and roads between them.
+Each road has a base travel time in minutes. Conditions change during the day:
+
+- **Rush hour** adds 80% to marked heavy roads.
+- **Heavy rain** adds 40% to every open road.
+- **Road works** closes marked roads.
+
+The user picks a start and a destination and asks one of two questions:
+
+1. What is the **fastest route** (minimum total travel time)?
+2. What is the route with the **fewest stops** (minimum number of roads)?
+
+The map is editable. A user can move places, add or delete places, add or delete roads, and change road times and flags. The route planner and the algorithm timings update after every change and every scenario switch.
+
+Formally, the map is an undirected weighted graph `G = (V, E)`.
+`V` = places, `E` = open roads under the active scenario, and `w(u, v)` = the effective travel time of the road from `u` to `v`.
+`w` is a positive integer (rounded, at least 1). A closed road is removed from `E`.
+The default map has `V = 11` places and `E = 19` roads (17 open in Road works).
+
+---
+
+## 2. How the algorithms are used
+
+### 2.1 BFS — fewest stops
+
+Used for the **Fewest stops** mode and for the BFS row in the lab.
+
+- BFS ignores road times. It treats every open road as one step.
+- It starts from the chosen start place and walks level by level with a queue array (`bfsPrev` in `app.js`).
+- `prev[v]` stores the place that first reached `v`. Following `prev` from the destination back to the start gives a path with the minimum number of roads.
+- The shown travel time of that path is the sum of the real effective road times, so the user sees both stop count and minutes.
+- The Algorithms lab runs BFS from **every** place to time the full all-pairs pass.
+
+### 2.2 Floyd–Warshall — fastest time
+
+Used for the **Fastest time** mode and for the all-pairs matrix in the lab.
+
+- `dist[i][j]` holds the best known travel time from place `i` to place `j`.
+- Init: `dist[i][i] = 0`; each open road sets `dist[u][v]` and `dist[v][u]` to its effective time; all other pairs start at infinity.
+- Three nested loops try each place `k` as an intermediate point:
+  `dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`.
+- A `next[i][j]` table records the first hop on the best path. `floydPath` follows it from start to destination to rebuild the route.
+- One run solves **all** pairs at once. The planner reads `dist[source][target]` from it.
+- The matrix in the lab shows this result for every pair under the current scenario.
+
+### 2.3 Johnson — all-pairs shortest paths by reweighting
+
+Used in the lab as the second all-pairs algorithm and as a cross-check of Floyd–Warshall.
+
+1. **Potentials.** Bellman–Ford runs on a virtual source with a 0-cost edge to every place. All `h[]` start at 0. Up to `V − 1` rounds relax every directed road (`h[v] > h[u] + w`), with early exit when no value changes.
+2. **Reweighting.** Each road gets `w'(u, v) = w(u, v) + h[u] − h[v]`. All reweighted times are non-negative.
+3. **Dijkstra from every place.** A small binary min-heap (`MinHeap`) drives Dijkstra on the reweighted graph.
+4. **Undo reweighting.** For every reachable pair, the true time is `d(u, v) = d'(u, v) − h[u] + h[v]`.
+
+The lab compares Johnson's result with Floyd–Warshall's `dist` for every pair and shows a green check ("agree on all 121 place pairs") only when every value matches within `1e-7`.
+
+### 2.4 Scaling test
+
+The lab also has a **Scaling test**. It builds connected random maps with 25, 50, 100, 200 and 400 places (2 roads per place, so `E = 2V`; each place touches about 4 roads) and times the same three passes on each map: BFS from every place, one Floyd–Warshall, and one Johnson. It also checks that Floyd–Warshall and Johnson agree on every pair. The results are in section 5.
+
+### 2.5 Step trace
+
+The **Step trace** in the lab shows one algorithm at a time on the current trip (From → To) and the current scenario. Pick BFS, Floyd–Warshall or Johnson, then use **Prev** and **Next** to move through the run. Each step shows the algorithm state after one loop and two running counters:
+
+- **Checks** count road scans or comparisons. In BFS and Johnson, one check is a road scan. In Floyd–Warshall, one check adds `dist[i][k] + dist[k][j]` and compares it with `dist[i][j]`.
+- **Updates** count changes to the stored result: new places found in BFS, shorter distances in Floyd–Warshall, and lower `h` values or shorter times in Johnson.
+
+What each trace shows:
+
+- **BFS:** one step per queue level. A step lists the new places at that level, the place each one came from, and the queue for the level. The last step shows the fewest-stop path and any place still unvisited when the search found the destination.
+- **Floyd–Warshall:** one step for each intermediate place `k` (`k = 1` to `V`). A step lists every pair whose time became shorter through `k`, with the old time, the new time and the sum used. The first step shows the direct road times. The last step shows the fastest time and path for the trip.
+- **Johnson:** first the Bellman–Ford rounds on `h`, then the reweight step, then one Dijkstra step for each place settled from the start. A Dijkstra step lists the places settled so far and the shorter times found from the new place. The last step converts the reweighted time back to real minutes. In this app all road times are positive, so `h` stays 0 and the first Bellman–Ford round makes no change.
+
+Counter totals on the default map (Normal, Main Gate → Cafeteria):
+
+| Trace | Steps | What the steps are | Checks | Updates | Result |
+|---|---|---|---|---|---|
+| BFS | 5 | levels 0 to 3, then the path | 21 | 9 | 4 stops (3 roads) |
+| Floyd–Warshall | 13 | start, `k = 1` to `11`, then the summary | 1,144 | 104 | 17 min |
+| Johnson | 15 | start, 1 Bellman–Ford round, reweight, 11 Dijkstra settles, then the summary | 76 | 10 | 17 min |
+
+- Floyd–Warshall does 1,144 checks here, below the worst case `V³ = 1,331`, because a pair `(i, j)` is skipped when `i` cannot reach `k` yet.
+- The Johnson run scans the `2E = 38` directed roads once in the Bellman–Ford round and once more across the 11 Dijkstra settles, which gives 76 checks.
+- BFS stops at the level where it finds the destination. It visits 10 places, so one place stays unvisited and is named in the last step.
+
+### 2.6 Scenario handling
+
+`effectiveCost(road, scenario)` returns `null` for a closed road, else `round(base × factor)` with a minimum of 1 (`×1.8` for marked roads in Rush hour, `×1.4` for all roads in Heavy rain).
+`activeEdges` builds the edge list from only the open roads. All three algorithms read this same edge list, so they always solve the same graph.
+
+---
+
+## 3. Correctness arguments
+
+### 3.1 BFS returns a path with the fewest stops
+
+- The queue holds places in non-decreasing order of their distance (number of roads) from the source. The source has distance 0.
+- A place is marked (`prev[v] !== -1`) only when it is first discovered. It is discovered from a place at level `d`, so its level is `d + 1`.
+- Assume every place at level `d` is found before any place at level `d + 1` is processed. Then every place that can be reached in `k` roads is discovered at level `k`. So the first path found to the destination has the minimum number of roads.
+- Because the map is undirected and unweighted in this mode, every open road is one hop in both directions.
+- If `prev[target] === -1`, no open route exists, and the app shows "No open route".
+
+### 3.2 Floyd–Warshall returns the minimum travel time for every pair
+
+- **Invariant:** after the loop over `k` ends for value `k`, `dist[i][j]` is the shortest time from `i` to `j` using only intermediate places from `{0, …, k}`. The path is simple and does not repeat places, because all weights are positive.
+- **Base case (`k = -1`):** before any intermediate is allowed, the best path is a single direct road (or 0 from a place to itself). This matches the initialization.
+- **Inductive step:** a shortest path from `i` to `j` with intermediates in `{0..k}` either does not use `k` (old `dist[i][j]`) or is `i → … → k → … → j`. Both halves use only `{0..k-1}`, so their best times are `dist[i][k]` and `dist[k][j]` by the induction hypothesis. The update takes the minimum of these two cases.
+- **Path rebuild:** `next[i][j]` is set to the first hop on the best path found. `floydPath` follows `next` and stops at the target. A guard limit of `V` steps prevents loops.
+- **Undirected roads:** every road is stored in both directions, so the result is symmetric.
+- **Non-negative weights:** the app rounds every effective time to an integer ≥ 1 (base times are ≥ 1). No negative cycle is possible, so shortest paths are well defined.
+
+### 3.3 Johnson returns the correct all-pairs travel times
+
+- **Potentials are valid.** Bellman–Ford from the virtual source computes `h[v] ≤ h[u] + w(u, v)` for every road `(u, v)`. After `V − 1` rounds the values equal the shortest distance from the virtual source (no negative cycles exist, because all weights are positive). The early exit is safe: if a full round makes no change, no further change is possible.
+- **Reweighted edges are non-negative.** `w'(u, v) = w(u, v) + h[u] − h[v] ≥ 0` follows directly from `h[v] ≤ h[u] + w(u, v)`.
+- **Path times shift by a constant.** For any path `P` from `u` to `v`, the sum of `w'` along `P` equals the sum of `w` along `P`, plus `h[u] − h[v]`. The intermediate `h` terms cancel. Therefore reweighting does not change which path is shortest.
+- **Dijkstra is valid** on the reweighted graph because all `w'` are non-negative. It computes `d'(u, v)` correctly.
+- **Convert back:** `d(u, v) = d'(u, v) − h[u] + h[v]` recovers the true time.
+- **Lab check:** on the default map, Floyd–Warshall and Johnson agree on all `11 × 11 = 121` pairs in every scenario (Normal, Rush hour, Heavy rain, Road works). The app shows this check live. The scaling test repeats the check on generated maps up to 400 places, with the same result.
+
+### 3.4 Scenario rules keep the graph consistent
+
+Closed roads are removed before any algorithm runs, so BFS cannot use them, Floyd–Warshall starts them at infinity, and Johnson never reweights them. All three therefore solve the same open-road graph. The planner compares the current route with the Normal route to say whether conditions changed the best path.
+
+---
+
+## 4. Complexity analysis
+
+Let `V = |places|`, `E = |open roads|`.
+
+| Algorithm | One run | Lab pass (all places) | Time complexity | Space |
+|---|---|---|---|---|
+| BFS | one source to all places | BFS from each of `V` places | `O(V + E)` per source; `O(V(V + E))` for the all-pairs lab pass | `O(V + E)` |
+| Floyd–Warshall | all pairs | one run gives all pairs | `O(V³)` | `O(V²)` for `dist` and `next` |
+| Johnson | all pairs | one run gives all pairs | Bellman–Ford `O(V·E)` + reweight `O(E)` + `V` × Dijkstra `O((V + E) log V)` = `O(V² log V + V·E)` (written `O(V² log V + VE)`) | `O(V²)` for `dist`, `O(V + E)` extra |
+
+Notes:
+
+- **BFS** is linear in graph size. It is the right choice for "fewest stops", which does not use road times.
+- **Floyd–Warshall** is simple and cache-friendly. It is the fastest method here for dense graphs and for small maps like the 11-place campus. Its cost does not depend on `E`.
+- **Johnson** saves work on **sparse** maps with many places, because `E` grows slower than `V²`. On the default map (`V = 11`, `E = 19`) the difference in asymptotic growth is not visible yet; Johnson also pays extra fixed work (Bellman–Ford, reweighting, heap operations). This is why Johnson is slower than Floyd–Warshall on the small demo map.
+- **Route lookup after preprocessing:** Floyd–Warshall path rebuild takes `O(V)` steps (`next` hops). Johnson's Dijkstra run also takes `O((V + E) log V)` per source.
+- **Scenario recomputation:** each scenario or edit rebuilds the edge list in `O(E)` and reruns the selected algorithms. On the default map this is well under a millisecond of useful work (see below).
+
+Rough operation counts for the default map (`V = 11`, `E = 19`):
+
+- BFS lab pass: `V × (V + E) = 11 × 30 = 330` step checks; edge scans about `2E` per source.
+- Floyd–Warshall: `V³ = 1,331` inner-loop checks.
+- Johnson: Bellman–Ford scans up to `(V − 1) × 2E ≈ 380` arcs (early exit often much sooner), reweight `2E = 38` arcs, then `11` Dijkstra runs with heap operations on `30` directed edges each.
+
+---
+
+## 5. Live timing results
+
+Measured in the running app (Chromium, `performance.now()`), with the default map (`V = 11`, `E = 19` open roads in Normal, Rush hour and Heavy rain; `E = 17` in Road works).
+
+Method: the lab warms up all three algorithms once, then averages each timing over **10 runs**. The table shows the median of **40 repeats** of that lab measurement, because the browser timer is coarse on very fast code.
+
+| Scenario | Open roads | BFS (all sources) | Floyd–Warshall | Johnson | Agreement |
+|---|---|---|---|---|---|
+| Normal | 19 | 0.09 ms | 0.07 ms | 0.12 ms | 121 / 121 pairs match |
+| Rush hour | 19 | 0.08 ms | 0.06 ms | 0.14 ms | 121 / 121 pairs match |
+| Heavy rain | 19 | 0.08 ms | 0.06 ms | 0.12 ms | 121 / 121 pairs match |
+| Road works | 17 | 0.08 ms | 0.06 ms | 0.11 ms | 121 / 121 pairs match |
+
+Worst single reading seen during these repeats: BFS 0.28 ms, Floyd–Warshall 0.20 ms, Johnson 0.34 ms. Earlier runs right after page load showed Johnson up to about 1.9 ms; the values fall after the engine settles. Chromium rounds `performance.now()` to 0.1 ms here, so differences of a few hundredths of a millisecond are timer noise, not real speed differences.
+
+What the numbers show:
+
+- All three algorithms finish in a fraction of a millisecond on the 11-place campus. The map is small, so constant factors dominate and the asymptotic curves are not visible. This matches the theory: `O(V³)` and `O(V² log V + VE)` are tiny for `V = 11`.
+- Floyd–Warshall is slightly faster than Johnson here because Johnson pays fixed extra costs (Bellman–Ford pass, reweighting, heap operations). On a larger sparse map Johnson would win.
+- BFS and Floyd–Warshall are close in time; BFS does `O(V(V + E))` work and ignores road times, so it is a different question, not a competitor.
+- Every scenario gives agreement on all 121 place pairs. The live matrix also shows the correct distances, for example Main Gate → Cafeteria = 17 min in Normal and 18 min in Road works.
+
+### Scaling test on generated maps
+
+The **Scaling test** section in the Algorithms lab builds connected random maps with 25, 50, 100, 200 and 400 places and times the same three passes on each map. Each map has 2 roads per place, so each place touches about 4 roads. Road times are random integers from 1 to 10. The test runs when the lab tab first opens, and again from the **Run test** button.
+
+Method: each algorithm gets one warm-up pass. Fast calls repeat until the total time passes 60 ms, then divide by the number of repeats; slow calls run once. This lifts the work above the coarse 0.1 ms browser timer. The table is the median of 4 full test runs on the same machine and browser. Single runs vary: the largest spread was Floyd–Warshall at 400 places (609 to 782 ms).
+
+| Places (V) | Roads (E) | BFS, all sources | Floyd–Warshall | Johnson | Same times on every pair? |
+|---|---|---|---|---|---|
+| 25 | 50 | 0.36 ms | 0.39 ms | 0.75 ms | Yes (625 pairs) |
+| 50 | 100 | 1.46 ms | 2.30 ms | 4.13 ms | Yes (2,500 pairs) |
+| 100 | 200 | 5.58 ms | 11.12 ms | 13.18 ms | Yes (10,000 pairs) |
+| 200 | 400 | 23.4 ms | 93.6 ms | 71.2 ms | Yes (40,000 pairs) |
+| 400 | 800 | 97.7 ms | 643 ms | 301 ms | Yes (160,000 pairs) |
+
+What the table shows:
+
+- **Floyd–Warshall grows fastest.** From 100 to 400 places (`V` × 4), its time rises about 58× (11.12 → 643 ms), close to the 4³ = 64× predicted by `O(V³)`. From 25 to 400 places it rises about 1,650×.
+- **Johnson wins on large sparse maps.** It is slower below 100 places because of its fixed extra work (Bellman–Ford, reweighting, heap set-up). At 200 places it takes the lead (71.2 vs 93.6 ms). At 400 places it is about 2.1× faster (301 vs 643 ms). From 100 to 400 places its time rises about 23×, close to the `4² × (log 400 / log 100) ≈ 24×` predicted by `O(V² log V + VE)`.
+- **BFS grows like `V²` here.** Roads grow with places (`E = 2V`), so the all-sources BFS pass `O(V(V + E))` becomes `O(V²)`. From 25 to 400 places the time rises about 270× against a predicted 256×. It stays the cheapest pass because it ignores road times.
+- **Agreement holds at every size.** Floyd–Warshall and Johnson give the same time for all `V²` pairs on every generated map, up to 160,000 pairs at 400 places. This supports the correctness argument in section 3.3.
+- **Constant factors matter on small maps.** Below 100 places all three algorithms take only a few milliseconds. This explains why the 11-place campus shows no clear winner and why the lab averages 10 runs for the live timings.
+
+### Live route results (default trip: Main Gate → Cafeteria, Fastest time)
+
+| Scenario | Best time | Path | Stops | Scenario changed the route? |
+|---|---|---|---|---|
+| Normal | 17 min | Main Gate → Admin Block → Library → Cafeteria | 4 | — |
+| Rush hour | 19 min | Main Gate → Admin Block → Parking Lot → Cafeteria | 4 | Yes (r3, the Admin Block–Library road, rises by 80% from 5 to 9 min; the detour via Parking Lot costs 19 min against 21 min for the old route) |
+| Heavy rain | 24 min | Main Gate → Admin Block → Library → Cafeteria | 4 | No (all roads rise by 40%, same route stays best) |
+| Road works | 18 min | Main Gate → Admin Block → Library → CS Block → Cafeteria | 5 | Yes (r19 Library–Cafeteria is closed) |
+
+Fewest stops (BFS), Normal: 4 stops, 17 min, same path as Fastest.
+Fewest stops, Road works: 4 stops, 19 min, Main Gate → Admin Block → Parking Lot → Cafeteria.
+
+---
+
+## 6. Notes and limits
+
+- The app is a static web page (`index.html`, `styles.css`, `app.js`, no libraries, no build step). Run it with `python -m http.server 5500 --bind 127.0.0.1` and open `http://127.0.0.1:5500/index.html`.
+- The map is a simple undirected graph with positive integer times. There are no one-way roads and no negative times, so no negative cycles exist.
+- The lab times the whole all-pairs pass for each algorithm. BFS in the lab is "BFS from every place", which is not the same computation as Floyd–Warshall or Johnson; it is included to compare the three algorithms named in the course.
+- The scaling test uses generated connected maps with about 4 roads per place and one fixed seed per size. A different road density or shape changes the exact times, but not the growth classes. Timings come from one machine and browser; compare ratios, not absolute milliseconds.
+- On large maps, BFS in the lab still means "BFS from every place" (the all-pairs stop count), so its cost grows with `V` as well as with `E`.

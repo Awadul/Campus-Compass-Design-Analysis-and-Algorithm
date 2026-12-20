@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus Compass — Route planner</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Campus Compass">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40" width="34" height="34">
+          <circle cx="20" cy="20" r="17.5" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" />
+          <path d="M27.5 12.5 L22.5 22.5 L12.5 27.5 L17.5 17.5 Z" fill="#E1542B" />
+          <circle cx="20" cy="20" r="2.2" fill="#13282F" />
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-name">Campus Compass</span>
+        <span class="brand-sub">Route planner</span>
+      </span>
+    </a>
+    <div class="conditions" id="scenarioGrid" role="group" aria-label="Today's conditions">
+      <button class="condition" data-scenario="normal" type="button" aria-pressed="true">Normal</button>
+      <button class="condition" data-scenario="rush" type="button" aria-pressed="false">Rush hour</button>
+      <button class="condition" data-scenario="rain" type="button" aria-pressed="false">Heavy rain</button>
+      <button class="condition" data-scenario="works" type="button" aria-pressed="false">Road works</button>
+    </div>
+    <div class="topbar-actions">
+      <span class="map-stat" id="mapStat">11 places · 19 roads open</span>
+      <button class="btn btn-top" id="editToggle" type="button" aria-pressed="false">Edit map</button>
+      <button class="btn btn-top" id="resetBtn" type="button">Reset demo</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="tabs" role="tablist" aria-label="Workspace sections">
+        <button class="tab is-active" role="tab" id="tab-planner" aria-selected="true" aria-controls="panel-planner" data-tab="planner" type="button">Route planner</button>
+        <button class="tab" role="tab" id="tab-lab" aria-selected="false" aria-controls="panel-lab" data-tab="lab" type="button">Algorithms lab</button>
+      </div>
+
+      <section class="panel" id="panel-planner" role="tabpanel" aria-labelledby="tab-planner">
+        <p class="scenario-note" id="scenarioNote" aria-live="polite"></p>
+
+        <div class="rule"></div>
+
+        <div class="section-head">
+          <h2>Plan a trip</h2>
+          <p>Choose two places, then pick what matters most.</p>
+        </div>
+
+        <div class="trip-form">
+          <div class="trip-fields">
+            <div class="field">
+              <label for="fromSelect">From</label>
+              <select id="fromSelect"></select>
+            </div>
+            <div class="field">
+              <label for="toSelect">To</label>
+              <select id="toSelect"></select>
+            </div>
+          </div>
+          <button class="swap-btn" id="swapBtn" type="button" aria-label="Swap start and destination" title="Swap start and destination">⇅</button>
+        </div>
+
+        <div class="mode-label" id="modeLabel">Optimise for</div>
+        <div class="mode-switch" role="group" aria-labelledby="modeLabel">
+          <button class="mode-btn is-active" data-mode="fastest" type="button" aria-pressed="true">Fastest time</button>
+          <button class="mode-btn" data-mode="stops" type="button" aria-pressed="false">Fewest stops</button>
+        </div>
+
+        <div id="resultMount" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="panel-lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
+        <div class="section-head">
+          <h2>Algorithms lab</h2>
+          <p>Three algorithms run live on this map with the current scenario. Timings average 10 runs each.</p>
+        </div>
+        <div class="algo-stack" id="labStats"></div>
+        <div class="verify" id="labVerify" role="status"></div>
+
+        <div class="section-head lab-matrix-head">
+          <h2>All-pairs travel time</h2>
+          <p>Minutes between every pair of places, including current delays and closures.</p>
+        </div>
+        <div class="matrix-wrap" id="matrixWrap"></div>
+        <p class="lab-note">BFS counts stops and ignores minutes. Floyd–Warshall tries every place as an intermediate point: O(V³). Johnson reweights the roads once, then runs Dijkstra from each place: O(V² log V + VE), which pays off on sparse maps with many places.</p>
+
+        <div class="section-head lab-matrix-head">
+          <h2>Step trace</h2>
+          <p id="traceSub">Walk through one algorithm on the current trip.</p>
+        </div>
+        <div class="trace-algos" role="group" aria-label="Trace algorithm">
+          <button class="trace-algo is-active" data-trace="bfs" type="button" aria-pressed="true">BFS</button>
+          <button class="trace-algo" data-trace="fw" type="button" aria-pressed="false">Floyd–Warshall</button>
+          <button class="trace-algo" data-trace="johnson" type="button" aria-pressed="false">Johnson</button>
+        </div>
+        <div class="trace-card" id="traceCard" aria-live="polite"></div>
+        <div class="trace-nav">
+          <button class="btn bench-btn" id="tracePrev" type="button">← Prev</button>
+          <span class="trace-pos" id="tracePos">Step 1 of 1</span>
+          <button class="btn bench-btn" id="traceNext" type="button">Next →</button>
+        </div>
+        <p class="lab-note" id="traceNote"></p>
+
+        <div class="section-head lab-matrix-head">
+          <h2>Scaling test</h2>
+          <p>Generated maps of different sizes. Same three algorithms, timed on each map.</p>
+        </div>
+        <div class="bench-bar">
+          <p class="bench-status" id="benchStatus">Run the test to time each algorithm on generated maps.</p>
+          <button class="btn bench-btn" id="benchBtn" type="button">Run test</button>
+        </div>
+        <div class="matrix-wrap bench-wrap" id="benchWrap"></div>
+        <p class="lab-note">Each generated map is connected and has 2 roads per place, so each place touches about 4 roads. Times cover one full pass: BFS from every place, one Floyd–Warshall, one Johnson. Repeated runs average out timer noise.</p>
+      </section>
+
+      <footer class="side-foot">DAA course project · BFS · Floyd–Warshall · Johnson</footer>
+    </aside>
+
+    <section class="map-stage" aria-label="Campus map">
+      <div class="map-frame" id="mapFrame" data-tool="move">
+        <svg id="map" viewBox="0 0 1000 700" role="img" aria-label="Editable campus map with places and roads">
+          <defs>
+            <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
+              <path d="M50 0H0V50" fill="none" stroke="#C9D6D3" stroke-width="1" />
+            </pattern>
+          </defs>
+          <rect width="1000" height="700" fill="#DCE5E2" />
+          <rect width="1000" height="700" fill="url(#grid)" opacity=".55" />
+
+          <!-- canal -->
+          <path d="M0 652 C70 632 145 640 205 670 C238 686 226 700 184 700 L0 700 Z" fill="#B8D7E1" />
+          <text x="52" y="686" class="map-water-label">Canal</text>
+
+          <!-- park -->
+          <rect x="665" y="95" width="280" height="205" rx="80" fill="#C5DBC1" />
+          <circle cx="706" cy="146" r="17" fill="#B4D0AF" />
+          <circle cx="918" cy="244" r="13" fill="#B4D0AF" />
+          <circle cx="740" cy="262" r="10" fill="#B4D0AF" />
+
+          <!-- building footprints -->
+          <g fill="#D1DDDB" stroke="#C1CFCD" stroke-width="1.5">
+            <rect x="205" y="430" width="90" height="58" rx="6" />
+            <rect x="360" y="333" width="100" height="54" rx="6" />
+            <rect x="525" y="215" width="90" height="62" rx="6" />
+            <rect x="660" y="356" width="96" height="58" rx="6" />
+            <rect x="808" y="510" width="104" height="56" rx="6" />
+            <rect x="438" y="88" width="92" height="52" rx="6" />
+            <rect x="255" y="184" width="94" height="50" rx="6" />
+            <rect x="100" y="278" width="42" height="24" rx="5" />
+            <rect x="543" y="538" width="86" height="46" rx="6" stroke-dasharray="5 4" />
+          </g>
+
+          <!-- compass -->
+          <g transform="translate(950 650)" opacity=".6" aria-hidden="true">
+            <circle r="20" fill="none" stroke="#7E949A" stroke-width="1.5" />
+            <path d="M0 -13 L4 1 L0 -1 L-4 1 Z" fill="#16303B" />
+          </g>
+        </svg>
+
+        <div class="edit-toolbar" id="editToolbar" hidden>
+          <div class="toolbar-row" role="group" aria-label="Map editing tools">
+            <button class="tool-btn" data-tool="move" type="button" aria-pressed="true">Move</button>
+            <button class="tool-btn" data-tool="addPlace" type="button" aria-pressed="false">Add place</button>
+            <button class="tool-btn" data-tool="addRoad" type="button" aria-pressed="false">Add road</button>
+            <button class="tool-btn" data-tool="delete" type="button" aria-pressed="false">Delete</button>
+          </div>
+          <p class="tool-hint" id="toolHint">Drag a place to move it. Click a place or road to edit its details.</p>
+        </div>
+
+        <div class="map-legend" aria-label="Map legend">
+          <span class="legend-item"><span class="swatch"></span>Road</span>
+          <span class="legend-item"><span class="swatch slowed"></span>Slowed now</span>
+          <span class="legend-item"><span class="swatch closed"></span>Closed</span>
+          <span class="legend-item"><span class="swatch route"></span>Your route</span>
+          <span class="legend-item"><span class="legend-ab"><b class="ab-a">A</b> start · <b class="ab-b">B</b> destination</span></span>
+        </div>
+
+        <div class="inspector" id="inspector" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1865 @@
+'use strict';
+
+/* ============================================================
+   Campus Compass — DAA course project
+   Algorithms from the course:
+   - BFS: fewest stops (ignores minutes), O(V + E)
+   - Floyd–Warshall: all-pairs shortest paths, O(V^3)
+   - Johnson: Bellman–Ford reweighting + Dijkstra from each
+     place, O(V^2 log V + V*E)
+   ============================================================ */
+
+/* ---------------- Default map data ---------------- */
+
+const DEFAULT_PLACES = [
+  { id: 'p1',  name: 'Main Gate',      x: 120, y: 560 },
+  { id: 'p2',  name: 'Admin Block',    x: 250, y: 470 },
+  { id: 'p3',  name: 'Library',        x: 400, y: 360 },
+  { id: 'p4',  name: 'CS Block',       x: 560, y: 250 },
+  { id: 'p5',  name: 'Cafeteria',      x: 700, y: 390 },
+  { id: 'p6',  name: 'Student Hostel', x: 850, y: 540 },
+  { id: 'p7',  name: 'Sports Ground',  x: 800, y: 200 },
+  { id: 'p8',  name: 'Auditorium',     x: 480, y: 120 },
+  { id: 'p9',  name: 'Bus Stop',       x: 120, y: 300 },
+  { id: 'p10', name: 'Medical Centre', x: 300, y: 210 },
+  { id: 'p11', name: 'Parking Lot',    x: 580, y: 560 },
+];
+
+const DEFAULT_ROADS = [
+  { id: 'r1',  a: 'p1',  b: 'p2',  base: 4, rush: false, closed: false },
+  { id: 'r2',  a: 'p1',  b: 'p9',  base: 6, rush: false, closed: false },
+  { id: 'r3',  a: 'p2',  b: 'p3',  base: 5, rush: true,  closed: false },
+  { id: 'r4',  a: 'p2',  b: 'p10', base: 6, rush: false, closed: false },
+  { id: 'r5',  a: 'p2',  b: 'p11', base: 9, rush: false, closed: false },
+  { id: 'r6',  a: 'p9',  b: 'p10', base: 4, rush: false, closed: false },
+  { id: 'r7',  a: 'p10', b: 'p8',  base: 6, rush: false, closed: false },
+  { id: 'r8',  a: 'p10', b: 'p3',  base: 5, rush: false, closed: false },
+  { id: 'r9',  a: 'p8',  b: 'p4',  base: 5, rush: false, closed: false },
+  { id: 'r10', a: 'p8',  b: 'p7',  base: 8, rush: false, closed: false },
+  { id: 'r11', a: 'p3',  b: 'p4',  base: 4, rush: true,  closed: false },
+  { id: 'r12', a: 'p3',  b: 'p11', base: 6, rush: false, closed: false },
+  { id: 'r13', a: 'p4',  b: 'p5',  base: 5, rush: true,  closed: false },
+  { id: 'r14', a: 'p4',  b: 'p7',  base: 4, rush: false, closed: false },
+  { id: 'r15', a: 'p7',  b: 'p5',  base: 7, rush: false, closed: false },
+  { id: 'r16', a: 'p5',  b: 'p6',  base: 6, rush: true,  closed: true  },
+  { id: 'r17', a: 'p5',  b: 'p11', base: 6, rush: false, closed: false },
+  { id: 'r18', a: 'p11', b: 'p6',  base: 5, rush: false, closed: false },
+  { id: 'r19', a: 'p3',  b: 'p5',  base: 8, rush: false, closed: true  },
+];
+
+const SCENARIO_INFO = {
+  normal: { name: 'Normal' },
+  rush:   { name: 'Rush hour' },
+  rain:   { name: 'Heavy rain' },
+  works:  { name: 'Road works' },
+};
+
+/* ---------------- State ---------------- */
+
+function freshState() {
+  return {
+    places: DEFAULT_PLACES.map((p) => ({ ...p })),
+    roads: DEFAULT_ROADS.map((r) => ({ ...r })),
+    scenario: 'normal',
+    tab: 'planner',
+    editMode: false,
+    tool: 'move',
+    selected: null,          // { type: 'place' | 'road', id }
+    pendingRoadFrom: null,   // first place picked in "Add road"
+    fromId: 'p1',
+    toId: 'p5',
+    mode: 'fastest',         // 'fastest' | 'stops'
+    route: null,
+    lab: null,
+    bench: null,
+    traceAlgo: 'bfs',     // 'bfs' | 'fw' | 'johnson'
+    traceStep: 0,
+    uidPlace: 12,
+    uidRoad: 20,
+  };
+}
+
+let state = freshState();
+
+/* ---------------- DOM references ---------------- */
+
+const els = {
+  svg: document.getElementById('map'),
+  mapFrame: document.getElementById('mapFrame'),
+  mapStat: document.getElementById('mapStat'),
+  editToggle: document.getElementById('editToggle'),
+  resetBtn: document.getElementById('resetBtn'),
+  tabBtns: Array.from(document.querySelectorAll('.tab')),
+  panelPlanner: document.getElementById('panel-planner'),
+  panelLab: document.getElementById('panel-lab'),
+  scenarioGrid: document.getElementById('scenarioGrid'),
+  scenarioNote: document.getElementById('scenarioNote'),
+  fromSelect: document.getElementById('fromSelect'),
+  toSelect: document.getElementById('toSelect'),
+  swapBtn: document.getElementById('swapBtn'),
+  modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
+  resultMount: document.getElementById('resultMount'),
+  labStats: document.getElementById('labStats'),
+  labVerify: document.getElementById('labVerify'),
+  matrixWrap: document.getElementById('matrixWrap'),
+  benchStatus: document.getElementById('benchStatus'),
+  benchBtn: document.getElementById('benchBtn'),
+  benchWrap: document.getElementById('benchWrap'),
+  traceAlgoBtns: Array.from(document.querySelectorAll('.trace-algo')),
+  traceSub: document.getElementById('traceSub'),
+  traceCard: document.getElementById('traceCard'),
+  tracePrev: document.getElementById('tracePrev'),
+  traceNext: document.getElementById('traceNext'),
+  tracePos: document.getElementById('tracePos'),
+  traceNote: document.getElementById('traceNote'),
+  editToolbar: document.getElementById('editToolbar'),
+  toolBtns: Array.from(document.querySelectorAll('.tool-btn')),
+  toolHint: document.getElementById('toolHint'),
+  inspector: document.getElementById('inspector'),
+};
+
+/* ---------------- Small helpers ---------------- */
+
+function esc(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+function displayName(place) {
+  const n = (place.name || '').trim();
+  return n || 'Unnamed place';
+}
+
+function getPlace(id) { return state.places.find((p) => p.id === id) || null; }
+function getRoad(id) { return state.roads.find((r) => r.id === id) || null; }
+
+function formatMs(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  if (ms < 0.01) return ms.toFixed(4);
+  if (ms < 1) return ms.toFixed(3);
+  return ms.toFixed(2);
+}
+
+function shortName(name) {
+  const s = (name || '').trim();
+  if (!s) return '—';
+  const known = {
+    'Main Gate': 'Gate',
+    'Admin Block': 'Admin',
+    'Student Hostel': 'Hostel',
+    'Sports Ground': 'Sports',
+    'Bus Stop': 'Bus',
+    'Medical Centre': 'Medical',
+    'Parking Lot': 'Parking',
+    'CS Block': 'CS',
+    'Cafeteria': 'Cafe',
+    'Auditorium': 'Aud',
+  };
+  if (known[s]) return known[s];
+  const first = s.split(/\s+/)[0];
+  return first.length > 8 ? first.slice(0, 7) + '…' : first;
+}
+
+/* ---------------- Scenario logic ----------------
+   Effective travel time of a road under the active scenario.
+   Returns null when the road is closed.                     */
+
+function effectiveCost(road, scenario) {
+  if (scenario === 'works' && road.closed) return null;
+  let factor = 1;
+  if (scenario === 'rush' && road.rush) factor = 1.8;
+  if (scenario === 'rain') factor = 1.4;
+  return Math.max(1, Math.round(road.base * factor));
+}
+
+/* Build the weighted edge list for the current places and a scenario. */
+function activeEdges(scenario) {
+  const index = new Map(state.places.map((p, i) => [p.id, i]));
+  const list = [];
+  for (const road of state.roads) {
+    const u = index.get(road.a);
+    const v = index.get(road.b);
+    if (u === undefined || v === undefined) continue;
+    const cost = effectiveCost(road, scenario);
+    if (cost === null) continue;
+    list.push({ u, v, cost, roadId: road.id });
+  }
+  return list;
+}
+
+/* ---------------- Algorithms ---------------- */
+
+/* BFS: fewest stops. Returns prev[v] = place before v (-1 if unseen). */
+function bfsPrev(n, edges, source) {
+  const adj = Array.from({ length: n }, () => []);
+  for (const e of edges) {
+    adj[e.u].push(e.v);
+    adj[e.v].push(e.u);
+  }
+  const prev = new Array(n).fill(-1);
+  prev[source] = source;
+  const queue = [source];
+  let head = 0;
+  while (head < queue.length) {
+    const u = queue[head++];
+    for (const v of adj[u]) {
+      if (prev[v] === -1) {
+        prev[v] = u;
+        queue.push(v);
+      }
+    }
+  }
+  return prev;
+}
+
+function floydWarshall(n, edges) {
+  const dist = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity))
+  );
+  const next = Array.from({ length: n }, () => new Array(n).fill(-1));
+  for (let i = 0; i < n; i++) next[i][i] = i;
+
+  for (const e of edges) {
+    if (e.cost < dist[e.u][e.v]) {
+      dist[e.u][e.v] = e.cost;
+      next[e.u][e.v] = e.v;
+      dist[e.v][e.u] = e.cost;
+      next[e.v][e.u] = e.u;
+    }
+  }
+
+  for (let k = 0; k < n; k++) {
+    for (let i = 0; i < n; i++) {
+      if (dist[i][k] === Infinity) continue;
+      for (let j = 0; j < n; j++) {
+        const through = dist[i][k] + dist[k][j];
+        if (through < dist[i][j]) {
+          dist[i][j] = through;
+          next[i][j] = next[i][k];
+        }
+      }
+    }
+  }
+  return { dist, next };
+}
+
+function floydPath(next, s, t, n) {
+  if (s === t) return [s];
+  if (next[s][t] === -1) return null;
+  const path = [s];
+  let cur = s;
+  let guard = 0;
+  while (cur !== t && guard++ < n) {
+    cur = next[cur][t];
+    if (cur === -1) return null;
+    path.push(cur);
+  }
+  return cur === t ? path : null;
+}
+
+/* Tiny binary min-heap for Dijkstra and Johnson. Items: [key, value]. */
+class MinHeap {
+  constructor() { this.data = []; }
+  get size() { return this.data.length; }
+  push(item) {
+    const a = this.data;
+    a.push(item);
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (a[p][0] <= a[i][0]) break;
+      [a[p], a[i]] = [a[i], a[p]];
+      i = p;
+    }
+  }
+  pop() {
+    const a = this.data;
+    const top = a[0];
+    const last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[i], a[m]] = [a[m], a[i]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+/* Johnson all-pairs shortest paths.
+   1) Bellman–Ford from a virtual source (h[] = 0) gives potentials.
+   2) Reweight every edge: w' = w + h[u] - h[v] (now non-negative).
+   3) Dijkstra from every place on the reweighted graph.
+   4) Convert distances back: d(u,v) = d'(u,v) - h[u] + h[v].       */
+function johnson(n, edges) {
+  const h = new Array(n).fill(0);
+  const dir = [];
+  for (const e of edges) {
+    dir.push([e.u, e.v, e.cost]);
+    dir.push([e.v, e.u, e.cost]);
+  }
+
+  for (let i = 0; i < n - 1; i++) {
+    let changed = false;
+    for (const [u, v, w] of dir) {
+      if (h[u] + w < h[v]) {
+        h[v] = h[u] + w;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const adj = Array.from({ length: n }, () => []);
+  for (const [u, v, w] of dir) {
+    adj[u].push([v, w + h[u] - h[v]]);
+  }
+
+  const dist = Array.from({ length: n }, () => new Array(n).fill(Infinity));
+  for (let s = 0; s < n; s++) {
+    const d = new Array(n).fill(Infinity);
+    d[s] = 0;
+    const heap = new MinHeap();
+    heap.push([0, s]);
+    while (heap.size) {
+      const [du, u] = heap.pop();
+      if (du > d[u]) continue;
+      for (const [v, w] of adj[u]) {
+        const nd = du + w;
+        if (nd < d[v]) {
+          d[v] = nd;
+          heap.push([nd, v]);
+        }
+      }
+    }
+    for (let v = 0; v < n; v++) {
+      if (d[v] < Infinity) dist[s][v] = d[v] - h[s] + h[v];
+    }
+  }
+  return dist;
+}
+
+/* Solve one trip with the selected algorithm and scenario. */
+function solvePath(mode, scenario, source, target) {
+  const n = state.places.length;
+  const edges = activeEdges(scenario);
+  let pathIdx = null;
+  let ms = 0;
+  let algo = '';
+  let complexity = '';
+  let distTotal = 0;
+
+  if (mode === 'stops') {
+    const t0 = performance.now();
+    const prev = bfsPrev(n, edges, source);
+    ms = performance.now() - t0;
+    algo = 'BFS';
+    complexity = 'O(V + E)';
+    if (prev[target] === -1) return { reachable: false };
+    pathIdx = [];
+    let cur = target;
+    let guard = 0;
+    while (cur !== source && guard++ <= n) {
+      pathIdx.push(cur);
+      cur = prev[cur];
+    }
+    pathIdx.push(source);
+    pathIdx.reverse();
+  } else {
+    const t0 = performance.now();
+    const { dist, next } = floydWarshall(n, edges);
+    ms = performance.now() - t0;
+    algo = 'Floyd–Warshall';
+    complexity = 'O(V³)';
+    if (dist[source][target] === Infinity) return { reachable: false };
+    pathIdx = floydPath(next, source, target, n);
+    if (!pathIdx) return { reachable: false };
+    distTotal = dist[source][target];
+  }
+
+  // Map pairs of consecutive places to their cheapest open road.
+  const edgeMap = new Map();
+  for (const e of edges) {
+    const key = e.u < e.v ? `${e.u}-${e.v}` : `${e.v}-${e.u}`;
+    const existing = edgeMap.get(key);
+    if (!existing || e.cost < existing.cost) edgeMap.set(key, e);
+  }
+
+  const edgeIds = [];
+  const cumTimes = [0];
+  let running = 0;
+  for (let i = 0; i < pathIdx.length - 1; i++) {
+    const a = pathIdx[i];
+    const b = pathIdx[i + 1];
+    const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+    const e = edgeMap.get(key);
+    if (!e) return { reachable: false };
+    edgeIds.push(e.roadId);
+    running += e.cost;
+    cumTimes.push(running);
+  }
+
+  if (mode === 'fastest') {
+    // distTotal from Floyd–Warshall must match the sum along the path.
+    running = distTotal;
+    cumTimes[cumTimes.length - 1] = running;
+  }
+
+  return {
+    reachable: true,
+    pathIdx,
+    pathIds: pathIdx.map((i) => state.places[i].id),
+    edgeIds,
+    totalTime: running,
+    cumTimes,
+    ms,
+    algo,
+    complexity,
+  };
+}
+
+/* ---------------- Route computation ---------------- */
+
+function computeRoute() {
+  const n = state.places.length;
+  const fromIdx = state.places.findIndex((p) => p.id === state.fromId);
+  const toIdx = state.places.findIndex((p) => p.id === state.toId);
+
+  if (n === 0 || fromIdx < 0 || toIdx < 0) {
+    state.route = { kind: 'empty' };
+    return;
+  }
+  if (fromIdx === toIdx) {
+    state.route = { kind: 'same', placeId: state.fromId };
+    return;
+  }
+
+  const result = solvePath(state.mode, state.scenario, fromIdx, toIdx);
+  if (!result.reachable) {
+    state.route = { kind: 'unreachable', fromId: state.fromId, toId: state.toId };
+    return;
+  }
+
+  // Compare with the normal-weather route to explain scenario effects.
+  let changed = false;
+  if (state.scenario !== 'normal') {
+    const base = solvePath(state.mode, 'normal', fromIdx, toIdx);
+    changed = !base.reachable || base.pathIds.join('|') !== result.pathIds.join('|');
+  }
+
+  let why = '';
+  if (state.scenario === 'works') {
+    why = changed
+      ? 'Road works closed a usual link, so this route takes a detour.'
+      : 'Road works are active, but every road on this route is open.';
+  } else if (state.scenario === 'rush') {
+    why = changed
+      ? 'Rush-hour delays changed the best route.'
+      : 'Rush hour adds time, but this route is still the best choice.';
+  } else if (state.scenario === 'rain') {
+    why = changed
+      ? 'Rain delays changed the best route.'
+      : 'Rain adds time to every road, but this route is still the best choice.';
+  }
+
+  state.route = {
+    kind: 'ok',
+    path: result.pathIds,
+    edgeIds: result.edgeIds,
+    totalTime: result.totalTime,
+    cumTimes: result.cumTimes,
+    stops: result.pathIds.length,
+    algo: result.algo,
+    complexity: result.complexity,
+    ms: result.ms,
+    changed,
+    why,
+  };
+}
+
+/* ---------------- Lab computation ---------------- */
+
+function computeLab() {
+  const n = state.places.length;
+  const edges = activeEdges(state.scenario);
+  if (n === 0) {
+    state.lab = { n: 0, m: 0, bfsMs: 0, fwMs: 0, jhMs: 0, fw: [], agree: true };
+    return;
+  }
+
+  // Warm up all three once so the timings exclude engine start-up.
+  for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
+  floydWarshall(n, edges);
+  johnson(n, edges);
+
+  // Average over 10 runs to smooth out timer noise on small maps.
+  const RUNS = 10;
+
+  let bfsTotal = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const t0 = performance.now();
+    for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
+    bfsTotal += performance.now() - t0;
+  }
+  const bfsMs = bfsTotal / RUNS;
+
+  let fw = null;
+  let fwTotal = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const t1 = performance.now();
+    fw = floydWarshall(n, edges);
+    fwTotal += performance.now() - t1;
+  }
+  const fwMs = fwTotal / RUNS;
+
+  let jh = null;
+  let jhTotal = 0;
+  for (let run = 0; run < RUNS; run++) {
+    const t2 = performance.now();
+    jh = johnson(n, edges);
+    jhTotal += performance.now() - t2;
+  }
+  const jhMs = jhTotal / RUNS;
+
+  let agree = true;
+  for (let i = 0; i < n && agree; i++) {
+    for (let j = 0; j < n; j++) {
+      const a = fw.dist[i][j];
+      const b = jh[i][j];
+      const aInf = !Number.isFinite(a);
+      const bInf = !Number.isFinite(b);
+      if (aInf !== bInf || (!aInf && Math.abs(a - b) > 1e-7)) {
+        agree = false;
+        break;
+      }
+    }
+  }
+
+  state.lab = { n, m: edges.length, bfsMs, fwMs, jhMs, fw: fw.dist, agree };
+}
+
+/* ---------------- Scaling benchmark ----------------
+   Builds connected random maps of different sizes and times the
+   same three algorithms on each one.                        */
+
+const BENCH_SIZES = [25, 50, 100, 200, 400];
+
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13; s >>>= 0;
+    s ^= s >> 17;
+    s ^= s << 5; s >>>= 0;
+    return s / 4294967296;
+  };
+}
+
+/* Connected undirected map with about `avgDegree` roads per place. */
+function generateGraph(n, avgDegree, seed) {
+  const rand = makeRng(seed);
+  const edges = [];
+  const seen = new Set();
+  const add = (u, v) => {
+    if (u === v) return;
+    const key = u < v ? u + '-' + v : v + '-' + u;
+    if (seen.has(key)) return;
+    seen.add(key);
+    edges.push({ u, v, cost: 1 + Math.floor(rand() * 10) });
+  };
+  // A path over all places keeps the map connected.
+  for (let i = 1; i < n; i++) add(i - 1, i);
+  // Extra roads until the target count is reached.
+  const target = Math.max(n - 1, Math.round((n * avgDegree) / 2));
+  let guard = 0;
+  while (edges.length < target && guard++ < n * 40) {
+    add(Math.floor(rand() * n), Math.floor(rand() * n));
+  }
+  return edges;
+}
+
+/* Time fn() in ms per call. Slow calls run once; fast calls repeat
+   so the total time rises above the coarse browser timer.        */
+function timeMs(fn) {
+  const MIN_MS = 60;
+  const MAX_REPS = 4000;
+  let reps = 1;
+  let elapsed = 0;
+  for (;;) {
+    const t0 = performance.now();
+    for (let i = 0; i < reps; i++) fn();
+    elapsed = performance.now() - t0;
+    if (elapsed >= MIN_MS || reps >= MAX_REPS) break;
+    reps = Math.min(MAX_REPS, reps * (elapsed < 1 ? 10 : 2));
+  }
+  return elapsed / reps;
+}
+
+function runScalingBench() {
+  const rows = [];
+  for (const n of BENCH_SIZES) {
+    const edges = generateGraph(n, 4, 1234 + n);
+
+    // Warm up, and keep one result of each all-pairs algorithm for the check.
+    for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
+    const fwOut = floydWarshall(n, edges);
+    const jhOut = johnson(n, edges);
+
+    let agree = true;
+    for (let i = 0; i < n && agree; i++) {
+      for (let j = 0; j < n; j++) {
+        const a = fwOut.dist[i][j];
+        const b = jhOut[i][j];
+        const aInf = !Number.isFinite(a);
+        const bInf = !Number.isFinite(b);
+        if (aInf !== bInf || (!aInf && Math.abs(a - b) > 1e-7)) {
+          agree = false;
+          break;
+        }
+      }
+    }
+
+    const bfsMs = timeMs(() => {
+      for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
+    });
+    const fwMs = timeMs(() => floydWarshall(n, edges));
+    const jhMs = timeMs(() => johnson(n, edges));
+
+    rows.push({ n, m: edges.length, bfsMs, fwMs, jhMs, agree });
+  }
+  state.bench = rows;
+  renderBenchPanel();
+}
+
+function startScalingBench() {
+  if (els.benchBtn.disabled) return;
+  els.benchBtn.disabled = true;
+  els.benchStatus.textContent = 'Running the test on generated maps…';
+  // Let the status text paint before the blocking work starts.
+  setTimeout(() => {
+    runScalingBench();
+    els.benchBtn.disabled = false;
+  }, 30);
+}
+
+function renderBenchPanel() {
+  const rows = state.bench;
+  if (!rows) {
+    els.benchWrap.innerHTML = '<p>No test run yet.</p>';
+    els.benchStatus.textContent = 'Run the test to time each algorithm on generated maps.';
+    return;
+  }
+  const ms = (v) => (v < 1 ? v.toFixed(3) : v.toFixed(v < 100 ? 2 : 1)) + ' ms';
+  let body = '';
+  for (const r of rows) {
+    body += `<tr>
+      <td>${r.n}</td>
+      <td>${r.m}</td>
+      <td>${ms(r.bfsMs)}</td>
+      <td>${ms(r.fwMs)}</td>
+      <td>${ms(r.jhMs)}</td>
+      <td class="${r.agree ? 'ok' : 'bad'}">${r.agree ? 'yes' : 'no'}</td>
+    </tr>`;
+  }
+  els.benchWrap.innerHTML = `<table class="bench">
+    <thead><tr>
+      <th scope="col">Places</th>
+      <th scope="col">Roads</th>
+      <th scope="col">BFS</th>
+      <th scope="col">Floyd–Warshall</th>
+      <th scope="col">Johnson</th>
+      <th scope="col">Match</th>
+    </tr></thead>
+    <tbody>${body}</tbody>
+  </table>`;
+  els.benchStatus.textContent = `Tested ${rows.length} generated maps. Match means Floyd–Warshall and Johnson give the same time for every pair.`;
+}
+
+/* ---------------- Step trace ----------------
+   A step-by-step view for the defense. Each step shows the state
+   after one loop of the algorithm, plus running counters.      */
+
+function tracePlaceName(i) {
+  const p = state.places[i];
+  return p ? displayName(p) : 'Unknown';
+}
+
+function traceChips(indices) {
+  return indices
+    .map((i) => `<span class="trace-chip">${esc(tracePlaceName(i))}</span>`)
+    .join('');
+}
+
+function traceDist(d) {
+  return d === Infinity ? '∞' : String(d);
+}
+
+/* BFS: one step per queue level. */
+function traceBfs(n, edges, source, target) {
+  const adj = Array.from({ length: n }, () => []);
+  for (const e of edges) {
+    adj[e.u].push(e.v);
+    adj[e.v].push(e.u);
+  }
+  const prev = new Array(n).fill(-1);
+  prev[source] = source;
+  let checks = 0;
+  let updates = 0;
+  const steps = [];
+  let level = [source];
+  let depth = 0;
+  let found = source === target;
+
+  steps.push({
+    title: `Level 0: start at ${tracePlaceName(source)}`,
+    html: `<p>Queue for this level: ${traceChips([source])}</p>
+      <p>${esc(tracePlaceName(source))} has level 0. BFS checks every open road from this place before it moves one level deeper.</p>`,
+    checks,
+    updates,
+  });
+
+  while (level.length && !found) {
+    const nextLevel = [];
+    const parent = new Map();
+    for (const u of level) {
+      for (const v of adj[u]) {
+        checks++;
+        if (prev[v] === -1) {
+          prev[v] = u;
+          updates++;
+          nextLevel.push(v);
+          parent.set(v, u);
+          if (v === target) found = true;
+        }
+      }
+    }
+    depth++;
+    let body;
+    if (nextLevel.length === 0) {
+      body = '<p>No new place is found. The queue is empty, so the search ends.</p>';
+    } else {
+      const items = nextLevel
+        .map((v) => `<li>${esc(tracePlaceName(v))} from ${esc(tracePlaceName(parent.get(v)))}</li>`)
+        .join('');
+      body = `<p>New places at level ${depth} (${nextLevel.length}):</p><ul>${items}</ul>
+        <p class="trace-dim">Queue for this level: ${traceChips(nextLevel)}</p>`;
+    }
+    if (found) {
+      body += `<p class="trace-good">${esc(tracePlaceName(target))} is found at level ${depth}.</p>`;
+    }
+    steps.push({
+      title: `Level ${depth}: ${nextLevel.length} new place${nextLevel.length === 1 ? '' : 's'}`,
+      html: body,
+      checks,
+      updates,
+    });
+    level = nextLevel;
+  }
+
+  if (prev[target] === -1) {
+    steps.push({
+      title: 'Done: no open route',
+      html: `<p>${esc(tracePlaceName(target))} is never reached. There is no open route from ${esc(tracePlaceName(source))} under these conditions.</p>`,
+      checks,
+      updates,
+    });
+  } else {
+    const path = [];
+    let cur = target;
+    let guard = 0;
+    while (cur !== source && guard++ <= n) {
+      path.push(cur);
+      cur = prev[cur];
+    }
+    path.push(source);
+    path.reverse();
+    const missing = [];
+    for (let i = 0; i < n; i++) if (prev[i] === -1) missing.push(i);
+    steps.push({
+      title: 'Done: fewest-stop path',
+      html: `<p>Fewest-stop path: ${traceChips(path)}</p>
+        <p>${path.length} stops, ${path.length - 1} road${path.length === 2 ? '' : 's'}.</p>
+        <p class="trace-dim">${missing.length ? `Not visited when the search stopped: ${traceChips(missing)}` : 'Every place was visited before the search stopped.'}</p>`,
+      checks,
+      updates,
+    });
+  }
+
+  return {
+    label: 'BFS',
+    steps,
+    note: 'One BFS run checks each open road about once: O(V + E) comparisons. Checks count road scans from visited places. Updates count new places found.',
+  };
+}
+
+/* Floyd–Warshall: one step per intermediate place k. */
+function traceFw(n, edges, source, target) {
+  const dist = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity))
+  );
+  const next = Array.from({ length: n }, () => new Array(n).fill(-1));
+  for (let i = 0; i < n; i++) next[i][i] = i;
+  for (const e of edges) {
+    if (e.cost < dist[e.u][e.v]) {
+      dist[e.u][e.v] = e.cost;
+      next[e.u][e.v] = e.v;
+      dist[e.v][e.u] = e.cost;
+      next[e.v][e.u] = e.u;
+    }
+  }
+
+  let checks = 0;
+  let updates = 0;
+  const steps = [];
+
+  steps.push({
+    title: 'Start: direct road times',
+    html: `<p>The table starts with direct road times (${edges.length} open road${edges.length === 1 ? '' : 's'}). A place to itself is 0. Every other pair without a road starts at ∞.</p>`,
+    checks,
+    updates,
+  });
+
+  for (let k = 0; k < n; k++) {
+    const changed = [];
+    for (let i = 0; i < n; i++) {
+      if (dist[i][k] === Infinity) continue;
+      for (let j = 0; j < n; j++) {
+        checks++;
+        const through = dist[i][k] + dist[k][j];
+        if (through < dist[i][j]) {
+          const old = dist[i][j];
+          const via = `${dist[i][k]} + ${dist[k][j]}`;
+          changed.push(`<li>${esc(tracePlaceName(i))} → ${esc(tracePlaceName(j))}: ${traceDist(old)} → <strong>${traceDist(through)}</strong> min (${via})</li>`);
+          dist[i][j] = through;
+          next[i][j] = next[i][k];
+          updates++;
+        }
+      }
+    }
+    const body = changed.length
+      ? `<p>Pairs that got shorter through ${esc(tracePlaceName(k))} (${changed.length}):</p><ul>${changed.join('')}</ul>`
+      : `<p>No pair got shorter through ${esc(tracePlaceName(k))}. Every pair already has a time as good as the path via ${esc(tracePlaceName(k))}.</p>`;
+    steps.push({
+      title: `k = ${k + 1}: allow paths through ${tracePlaceName(k)}`,
+      html: body,
+      checks,
+      updates,
+    });
+  }
+
+  const path = floydPath(next, source, target, n);
+  let finalHtml;
+  if (!path) {
+    finalHtml = `<p>No open route from ${esc(tracePlaceName(source))} to ${esc(tracePlaceName(target))}.</p>`;
+  } else {
+    finalHtml = `<p>Fastest time from ${esc(tracePlaceName(source))} to ${esc(tracePlaceName(target))}: <strong>${traceDist(dist[source][target])} min</strong>.</p>
+      <p>Path: ${traceChips(path)}</p>
+      <p class="trace-dim">Each k compares every pair (i, j) where i can reach k. One check adds dist[i][k] + dist[k][j] and compares it with dist[i][j].</p>`;
+  }
+  steps.push({ title: 'Done: all-pairs table is complete', html: finalHtml, checks, updates });
+
+  return {
+    label: 'Floyd–Warshall',
+    steps,
+    note: 'Floyd–Warshall tries each place as an intermediate point. The worst case is V³ checks. Updates count the times a distance became shorter.',
+  };
+}
+
+/* Johnson: Bellman–Ford rounds, reweight pass, then Dijkstra. */
+function traceJohnson(n, edges, source, target) {
+  const dir = [];
+  for (const e of edges) {
+    dir.push([e.u, e.v, e.cost]);
+    dir.push([e.v, e.u, e.cost]);
+  }
+  const h = new Array(n).fill(0);
+  let checks = 0;
+  let updates = 0;
+  const steps = [];
+
+  steps.push({
+    title: 'Start: add a virtual source',
+    html: '<p>Imagine a helper place with a 0 min road to every place. Its value is called h. Every h starts at 0. Bellman–Ford tries to lower h[v] with h[u] + time(u, v).</p>',
+    checks,
+    updates,
+  });
+
+  let rounds = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const changed = [];
+    for (const [u, v, w] of dir) {
+      checks++;
+      if (h[u] + w < h[v]) {
+        const old = h[v];
+        changed.push(`<li>h of ${esc(tracePlaceName(v))}: ${old} → <strong>${h[u] + w}</strong> (from ${esc(tracePlaceName(u))}, time ${w})</li>`);
+        h[v] = h[u] + w;
+        updates++;
+      }
+    }
+    rounds++;
+    const allZero = h.every((x) => x === 0);
+    let body;
+    if (changed.length) {
+      body = `<p>h values that went down (${changed.length}):</p><ul>${changed.join('')}</ul>`;
+    } else {
+      body = `<p>No h value changed, so Bellman–Ford stops early.</p>${
+        allZero ? '<p class="trace-dim">Every road time is positive, so h = 0 already fits every road. The next step keeps every road time the same.</p>' : ''
+      }`;
+    }
+    steps.push({ title: `Bellman–Ford round ${rounds}`, html: body, checks, updates });
+    if (!changed.length) break;
+  }
+
+  let minW = Infinity;
+  let maxW = -Infinity;
+  const reweighted = [];
+  for (const [u, v, w] of dir) {
+    const nw = w + h[u] - h[v];
+    reweighted.push([u, v, nw]);
+    if (nw < minW) minW = nw;
+    if (nw > maxW) maxW = nw;
+  }
+  const allZero = h.every((x) => x === 0);
+  let reweightBody;
+  if (dir.length === 0) {
+    reweightBody = '<p>There are no open roads, so there is nothing to reweight. Dijkstra from the start finds no other place.</p>';
+  } else {
+    reweightBody = `<p>New time = old time + h[from] − h[to]. Reweighted times run from ${minW} to ${maxW} min, so none is negative and Dijkstra can run.</p>${
+      allZero ? '<p class="trace-dim">Every h is 0, so each road keeps its time. In this app all road times are positive, so reweighting changes nothing.</p>' : ''
+    }`;
+  }
+  steps.push({
+    title: 'Reweight every road',
+    html: reweightBody,
+    checks,
+    updates,
+  });
+
+  const adj = Array.from({ length: n }, () => []);
+  for (const [u, v, w] of reweighted) adj[u].push([v, w]);
+  const d = new Array(n).fill(Infinity);
+  const prev = new Array(n).fill(-1);
+  const done = new Array(n).fill(false);
+  d[source] = 0;
+  const heap = new MinHeap();
+  heap.push([0, source]);
+  const settled = [];
+
+  while (heap.size) {
+    const [du, u] = heap.pop();
+    if (du > d[u] || done[u]) continue;
+    done[u] = true;
+    settled.push(u);
+    const shorter = [];
+    for (const [v, w] of adj[u]) {
+      checks++;
+      const nd = du + w;
+      if (nd < d[v]) {
+        shorter.push(`<li>${esc(tracePlaceName(v))}: ${traceDist(d[v])} → <strong>${nd}</strong> min (from ${esc(tracePlaceName(u))}, road ${w})</li>`);
+        d[v] = nd;
+        prev[v] = u;
+        updates++;
+        heap.push([nd, v]);
+      }
+    }
+    const body = `<p>Settled so far: ${traceChips(settled)}</p>${
+      shorter.length
+        ? `<p>Shorter times found (${shorter.length}):</p><ul>${shorter.join('')}</ul>`
+        : `<p>No shorter time found from ${esc(tracePlaceName(u))}.</p>`
+    }`;
+    steps.push({ title: `Dijkstra: settle ${tracePlaceName(u)} at ${du} min`, html: body, checks, updates });
+  }
+
+  let finalHtml;
+  if (!Number.isFinite(d[target])) {
+    finalHtml = `<p>${esc(tracePlaceName(target))} is not reached, so there is no open route from ${esc(tracePlaceName(source))}.</p>`;
+  } else {
+    const path = [];
+    let cur = target;
+    let guard = 0;
+    while (cur !== source && cur !== -1 && guard++ <= n) {
+      path.push(cur);
+      cur = prev[cur];
+    }
+    path.push(source);
+    path.reverse();
+    finalHtml = `<p>Convert back to real minutes: d = d′ − h[from] + h[to] = ${d[target]} − ${h[source]} + ${h[target]} = <strong>${d[target] - h[source] + h[target]} min</strong>.</p>
+      <p>Path: ${traceChips(path)}</p>`;
+  }
+  steps.push({
+    title: `Done: travel time from ${tracePlaceName(source)} to ${tracePlaceName(target)}`,
+    html: finalHtml,
+    checks,
+    updates,
+  });
+
+  return {
+    label: 'Johnson',
+    steps,
+    note: 'Johnson runs Bellman–Ford rounds, one reweight pass, then Dijkstra from the start. Checks count road scans. Updates count changed h values and shorter times found.',
+  };
+}
+
+function renderTrace() {
+  const n = state.places.length;
+  const fromIdx = state.places.findIndex((p) => p.id === state.fromId);
+  const toIdx = state.places.findIndex((p) => p.id === state.toId);
+  const ready = n > 0 && fromIdx >= 0 && toIdx >= 0;
+
+  els.traceAlgoBtns.forEach((btn) => {
+    const on = btn.dataset.trace === state.traceAlgo;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+
+  if (!ready) {
+    els.traceSub.textContent = 'Walk through one algorithm on the current trip.';
+    els.traceCard.innerHTML = '<p class="trace-empty">Add two places, then pick a start and a destination to trace an algorithm.</p>';
+    els.tracePos.textContent = '—';
+    els.tracePrev.disabled = true;
+    els.traceNext.disabled = true;
+    els.traceNote.textContent = '';
+    return;
+  }
+
+  const edges = activeEdges(state.scenario);
+  const trace = state.traceAlgo === 'fw'
+    ? traceFw(n, edges, fromIdx, toIdx)
+    : state.traceAlgo === 'johnson'
+      ? traceJohnson(n, edges, fromIdx, toIdx)
+      : traceBfs(n, edges, fromIdx, toIdx);
+
+  state.traceStep = clamp(state.traceStep, 0, trace.steps.length - 1);
+  const i = state.traceStep;
+  const step = trace.steps[i];
+
+  els.traceSub.textContent = `Walk through ${trace.label} on the current trip: ${tracePlaceName(fromIdx)} → ${tracePlaceName(toIdx)}.`;
+  els.traceCard.innerHTML = `<div class="trace-head">
+      <span class="trace-step">Step ${i + 1} of ${trace.steps.length}</span>
+      <span class="trace-counts">Checks: ${step.checks} · Updates: ${step.updates}</span>
+    </div>
+    <p class="trace-title">${esc(step.title)}</p>
+    <div class="trace-body">${step.html}</div>`;
+  els.tracePos.textContent = `Step ${i + 1} of ${trace.steps.length}`;
+  els.tracePrev.disabled = i === 0;
+  els.traceNext.disabled = i === trace.steps.length - 1;
+  els.traceNote.textContent = trace.note;
+}
+
+/* ---------------- Rendering: sidebar ---------------- */
+
+function ensureEndpoints() {
+  const ids = new Set(state.places.map((p) => p.id));
+  if (!ids.has(state.fromId)) state.fromId = state.places[0] ? state.places[0].id : null;
+  if (!ids.has(state.toId)) {
+    const other = state.places.find((p) => p.id !== state.fromId);
+    state.toId = other ? other.id : state.fromId;
+  }
+}
+
+function renderSelects() {
+  ensureEndpoints();
+  if (state.places.length === 0) {
+    els.fromSelect.innerHTML = '<option value="">No places yet</option>';
+    els.toSelect.innerHTML = '<option value="">No places yet</option>';
+    els.fromSelect.value = '';
+    els.toSelect.value = '';
+    return;
+  }
+  const options = state.places
+    .map((p) => `<option value="${esc(p.id)}">${esc(displayName(p))}</option>`)
+    .join('');
+  els.fromSelect.innerHTML = options;
+  els.toSelect.innerHTML = options;
+  els.fromSelect.value = state.fromId || '';
+  els.toSelect.value = state.toId || '';
+}
+
+function renderScenario() {
+  const scenario = state.scenario;
+  els.scenarioGrid.querySelectorAll('.condition').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.scenario === scenario));
+  });
+
+  const rushCount = state.roads.filter((r) => r.rush).length;
+  const closedCount = state.roads.filter((r) => r.closed).length;
+  let note = '';
+  if (scenario === 'normal') {
+    note = 'Normal: every road runs at its base time. Switch conditions above to watch routes react.';
+  } else if (scenario === 'rush') {
+    note = rushCount === 0
+      ? 'Rush hour: no road is marked heavy, so times stay the same. Mark a road in the editor to test it.'
+      : `Rush hour: adds 80% to ${rushCount} marked road${rushCount === 1 ? '' : 's'}.`;
+  } else if (scenario === 'rain') {
+    note = 'Heavy rain: adds 40% to every open road.';
+  } else if (scenario === 'works') {
+    note = closedCount === 0
+      ? 'Road works: no road is marked closed. Tick “Closed in road works” on a road in the editor to test it.'
+      : `Road works: closes ${closedCount} marked road${closedCount === 1 ? '' : 's'}. BFS and shortest paths skip them.`;
+  }
+  els.scenarioNote.dataset.scenario = scenario;
+  els.scenarioNote.textContent = note;
+}
+
+function renderMapStat() {
+  const open = state.roads.filter((r) => effectiveCost(r, state.scenario) !== null).length;
+  els.mapStat.textContent = `${state.places.length} place${state.places.length === 1 ? '' : 's'} · ${open} road${open === 1 ? '' : 's'} open`;
+}
+
+function renderModeButtons() {
+  els.modeBtns.forEach((btn) => {
+    const active = btn.dataset.mode === state.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+}
+
+function renderRouteBoard() {
+  const r = state.route;
+  const mount = els.resultMount;
+
+  if (!r || r.kind === 'empty') {
+    mount.innerHTML = `<div class="result-board is-empty">
+      <p class="empty-title">Plan a route</p>
+      <p>Add at least two places on the map, then choose a start and a destination.</p>
+    </div>`;
+    return;
+  }
+
+  if (r.kind === 'same') {
+    const p = getPlace(r.placeId);
+    mount.innerHTML = `<div class="result-board is-empty">
+      <p class="empty-title">You are already there</p>
+      <p>${esc(p ? displayName(p) : 'This place')} is both the start and the destination. Pick a different destination.</p>
+    </div>`;
+    return;
+  }
+
+  if (r.kind === 'unreachable') {
+    const from = getPlace(r.fromId);
+    const to = getPlace(r.toId);
+    mount.innerHTML = `<div class="result-board is-empty">
+      <p class="empty-title">No open route</p>
+      <p>${esc(from ? displayName(from) : 'Start')} and ${esc(to ? displayName(to) : 'destination')} are not connected right now. Open a road in the editor or pick another scenario.</p>
+    </div>`;
+    return;
+  }
+
+  const stops = r.path.map((id, i) => {
+    const p = getPlace(id);
+    const name = p ? displayName(p) : 'Unknown place';
+    const cum = r.cumTimes[i];
+    return `<li class="route-stop">
+      <span class="route-dot" aria-hidden="true"></span>
+      <span class="route-name">${esc(name)}</span>
+      <span class="route-cum">${i === 0 ? 'start' : cum + ' min'}</span>
+    </li>`;
+  }).join('');
+
+  const why = r.why ? `<p class="result-why">${esc(r.why)}</p>` : '';
+
+  mount.innerHTML = `<div class="result-board">
+    <div class="result-top">
+      <p class="result-time"><span class="result-number">${r.totalTime}</span><span class="result-unit">min</span></p>
+      <div class="result-chips">
+        <span class="chip">${esc(r.algo)}</span>
+        <span class="chip chip-quiet">${r.stops} stops</span>
+      </div>
+    </div>
+    <ol class="route-list">${stops}</ol>
+    ${why}
+    <p class="result-foot">${esc(r.complexity)} · computed in ${formatMs(r.ms)} ms</p>
+  </div>`;
+}
+
+function renderLabPanel() {
+  const lab = state.lab;
+  if (!lab || lab.n === 0) {
+    els.labStats.innerHTML = '';
+    els.labVerify.className = 'verify';
+    els.labVerify.innerHTML = '<span class="verify-dot"></span>Add places to the map to run the comparison.';
+    els.matrixWrap.innerHTML = '<p>No places on the map yet.</p>';
+    return;
+  }
+
+  const row = (badge, role, ms, bigO) => `<div class="algo-row">
+    <div class="algo-main">
+      <span class="algo-badge">${badge}</span>
+      <span class="algo-role">${role}</span>
+    </div>
+    <div class="algo-nums">
+      <span class="algo-ms">${formatMs(ms)} ms</span>
+      <span class="algo-big-o">${bigO}</span>
+    </div>
+  </div>`;
+
+  els.labStats.innerHTML =
+    row('BFS', 'Fewest stops from each place', lab.bfsMs, 'O(V(V + E))') +
+    row('Floyd–Warshall', 'All-pairs shortest travel time', lab.fwMs, 'O(V³)') +
+    row('Johnson', 'All-pairs via reweighting + Dijkstra', lab.jhMs, 'O(V² log V + VE)');
+
+  const pairs = lab.n * lab.n;
+  els.labVerify.className = 'verify' + (lab.agree ? '' : ' is-bad');
+  els.labVerify.innerHTML = lab.agree
+    ? `<span class="verify-dot"></span><span>Floyd–Warshall and Johnson agree on all ${pairs} place pairs with ${lab.m} open road${lab.m === 1 ? '' : 's'}.</span>`
+    : `<span class="verify-dot"></span><span>Floyd–Warshall and Johnson returned different distances. Check the map for a closed or missing road.</span>`;
+
+  let head = '<tr><th scope="col">From \\ To</th>';
+  for (const p of state.places) {
+    head += `<th scope="col" title="${esc(displayName(p))}">${esc(shortName(displayName(p)))}</th>`;
+  }
+  head += '</tr>';
+
+  let body = '';
+  for (let i = 0; i < lab.n; i++) {
+    const p = state.places[i];
+    body += `<tr><th scope="row" title="${esc(displayName(p))}">${esc(shortName(displayName(p)))}</th>`;
+    for (let j = 0; j < lab.n; j++) {
+      const d = lab.fw[i][j];
+      if (i === j) {
+        body += '<td class="is-self">0</td>';
+      } else if (!Number.isFinite(d)) {
+        body += '<td class="is-inf" title="No open route">—</td>';
+      } else {
+        body += `<td>${Math.round(d * 10) / 10}</td>`;
+      }
+    }
+    body += '</tr>';
+  }
+
+  els.matrixWrap.innerHTML = `<table class="matrix">
+    <thead>${head}</thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+/* ---------------- Rendering: map ---------------- */
+
+function nodeLabelWidth(name) {
+  return Math.max(46, name.length * 6.7 + 20);
+}
+
+function pillWidth(text) {
+  return Math.max(38, text.length * 6.1 + 16);
+}
+
+function renderMap() {
+  const byId = new Map(state.places.map((p) => [p.id, p]));
+  const route = state.route && state.route.kind === 'ok' ? state.route : null;
+  const routeEdges = new Set(route ? route.edgeIds : []);
+  const routePath = route ? route.path : [];
+  const routeStart = routePath.length > 1 ? routePath[0] : null;
+  const routeEnd = routePath.length > 1 ? routePath[routePath.length - 1] : null;
+
+  let baseEdges = '';
+  let routeOverlay = '';
+  let labels = '';
+
+  for (const road of state.roads) {
+    const a = byId.get(road.a);
+    const b = byId.get(road.b);
+    if (!a || !b) continue;
+
+    const cost = effectiveCost(road, state.scenario);
+    const isClosed = cost === null;
+    const isSlowed = !isClosed && cost > road.base;
+    const onRoute = routeEdges.has(road.id);
+    const isSelected = state.selected && state.selected.type === 'road' && state.selected.id === road.id;
+
+    const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (isSelected ? ' is-selected' : '');
+    const coords = `x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"`;
+
+    baseEdges += `<line class="road-casing" ${coords} />`;
+    baseEdges += `<line class="${lineClass}" ${coords} />`;
+    baseEdges += `<line class="road-hit" data-edge-id="${road.id}" ${coords} />`;
+
+    if (onRoute) {
+      routeOverlay += `<line class="route-under" ${coords} />`;
+      routeOverlay += `<line class="route-line" ${coords} />`;
+    }
+
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const text = isClosed ? 'closed' : `${cost} min`;
+    const w = pillWidth(text);
+    const pillClass = 'edge-pill' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (onRoute ? ' on-route' : '') + (isSelected ? ' is-selected' : '');
+    labels += `<g class="${pillClass}" aria-hidden="true">
+      <rect x="${(mx - w / 2).toFixed(1)}" y="${(my - 10).toFixed(1)}" width="${w.toFixed(1)}" height="20" rx="10" />
+      <text x="${mx.toFixed(1)}" y="${(my + 3.7).toFixed(1)}" text-anchor="middle">${esc(text)}</text>
+    </g>`;
+  }
+
+  let nodes = '';
+  for (const place of state.places) {
+    const name = displayName(place);
+    const isSelected = state.selected && state.selected.type === 'place' && state.selected.id === place.id;
+    const isPending = state.pendingRoadFrom === place.id;
+    const onRoute = routePath.includes(place.id);
+    const isStart = place.id === routeStart;
+    const isEnd = place.id === routeEnd;
+
+    let fill = '#16303B';
+    let stroke = '#FFFFFF';
+    let radius = 10.5;
+    let letter = '';
+    if (isStart) {
+      fill = '#176B87';
+      letter = 'A';
+      radius = 13;
+    } else if (isEnd) {
+      fill = '#E1542B';
+      letter = 'B';
+      radius = 13;
+    } else if (onRoute) {
+      stroke = '#E1542B';
+    }
+
+    const halo = (isSelected || isPending)
+      ? `<circle class="node-halo" r="${radius + 7}" />`
+      : '';
+    const letterEl = letter
+      ? `<text class="node-letter" y="4" aria-hidden="true">${letter}</text>`
+      : '';
+    const tagW = nodeLabelWidth(name);
+    const tagClass = 'node' + (isSelected ? ' is-selected' : '') + (isPending ? ' is-pending' : '') + (onRoute ? ' is-route' : '');
+
+    nodes += `<g class="${tagClass}" data-node-id="${place.id}" transform="translate(${place.x.toFixed(1)} ${place.y.toFixed(1)})">
+      ${halo}
+      <circle class="node-dot" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="3" />
+      ${letterEl}
+      <g transform="translate(0 ${radius + 18})">
+        <rect class="node-tag-bg" x="${(-tagW / 2).toFixed(1)}" y="-11" width="${tagW.toFixed(1)}" height="22" rx="6" />
+        <text class="node-tag-text" y="4">${esc(name)}</text>
+      </g>
+    </g>`;
+  }
+
+  els.svg.querySelector('#edgeLayer')?.remove();
+  els.svg.querySelector('#nodeLayer')?.remove();
+
+  const edgeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  edgeLayer.setAttribute('id', 'edgeLayer');
+  edgeLayer.innerHTML = baseEdges + routeOverlay + labels;
+
+  const nodeLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  nodeLayer.setAttribute('id', 'nodeLayer');
+  nodeLayer.innerHTML = nodes;
+
+  els.svg.appendChild(edgeLayer);
+  els.svg.appendChild(nodeLayer);
+}
+
+/* ---------------- Rendering: editing UI ---------------- */
+
+function toolHintText() {
+  switch (state.tool) {
+    case 'addPlace':
+      return 'Click an empty spot on the map to add a place.';
+    case 'addRoad': {
+      const from = state.pendingRoadFrom ? getPlace(state.pendingRoadFrom) : null;
+      if (from) return `Now click the second place to finish the road from ${displayName(from)}.`;
+      return 'Click the first place, then the second place, to add a road.';
+    }
+    case 'delete':
+      return 'Click a place or road to remove it.';
+    default:
+      return 'Drag a place to move it. Click a place or road to edit its details.';
+  }
+}
+
+function renderToolbar() {
+  els.editToolbar.hidden = !state.editMode;
+  els.editToggle.textContent = state.editMode ? 'Done editing' : 'Edit map';
+  els.editToggle.classList.toggle('is-on', state.editMode);
+  els.editToggle.setAttribute('aria-pressed', String(state.editMode));
+  els.mapFrame.classList.toggle('is-editing', state.editMode);
+  els.mapFrame.dataset.tool = state.tool;
+
+  els.toolBtns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.tool === state.tool));
+  });
+  els.toolHint.textContent = state.editMode ? toolHintText() : '';
+}
+
+function renderInspector() {
+  if (!state.editMode) {
+    els.inspector.hidden = true;
+    els.inspector.innerHTML = '';
+    return;
+  }
+  els.inspector.hidden = false;
+
+  const sel = state.selected;
+  if (!sel) {
+    els.inspector.innerHTML = `<div class="insp-head">
+        <span class="insp-kind">Map editor</span>
+      </div>
+      <p class="insp-title">Make the map yours</p>
+      <p class="insp-help">Pick a place or road to edit it. Drag places in Move mode. Use the tools to add a place, add a road, or delete something.</p>`;
+    return;
+  }
+
+  if (sel.type === 'place') {
+    const place = getPlace(sel.id);
+    if (!place) {
+      state.selected = null;
+      renderInspector();
+      return;
+    }
+    const connected = state.roads.filter((r) => r.a === place.id || r.b === place.id);
+    const roadsHtml = connected.length
+      ? connected.map((r) => {
+          const otherId = r.a === place.id ? r.b : r.a;
+          const other = getPlace(otherId);
+          const cost = effectiveCost(r, state.scenario);
+          const meta = cost === null ? 'closed now' : `${cost} min`;
+          return `<button class="insp-road" type="button" data-action="select-road" data-road-id="${r.id}">
+            <span>${esc(other ? displayName(other) : 'Missing place')}</span>
+            <span class="insp-road-meta">${esc(meta)}</span>
+          </button>`;
+        }).join('')
+      : '<p class="insp-empty">No roads yet. Use Add road to connect this place.</p>';
+
+    els.inspector.innerHTML = `<div class="insp-head">
+        <span class="insp-kind">Place</span>
+        <button class="insp-close" type="button" data-action="close" aria-label="Close place details">×</button>
+      </div>
+      <label class="insp-label" for="placeName">Name</label>
+      <input class="insp-input" id="placeName" data-field="placeName" type="text" maxlength="28" value="${esc(place.name)}" autocomplete="off" />
+      <div class="insp-sub">Roads from here (${connected.length})</div>
+      <div class="insp-roads">${roadsHtml}</div>
+      <button class="btn btn-danger-soft" type="button" data-action="delete-place" data-place-id="${place.id}">Delete place</button>`;
+    return;
+  }
+
+  if (sel.type === 'road') {
+    const road = getRoad(sel.id);
+    if (!road) {
+      state.selected = null;
+      renderInspector();
+      return;
+    }
+    const a = getPlace(road.a);
+    const b = getPlace(road.b);
+    const cost = effectiveCost(road, state.scenario);
+    const effectiveText = cost === null ? 'closed' : `${cost} min`;
+    els.inspector.innerHTML = `<div class="insp-head">
+        <span class="insp-kind">Road</span>
+        <button class="insp-close" type="button" data-action="close" aria-label="Close road details">×</button>
+      </div>
+      <p class="insp-title">${esc(a ? displayName(a) : '?')} ↔ ${esc(b ? displayName(b) : '?')}</p>
+      <label class="insp-label" for="roadBase">Base time (minutes)</label>
+      <input class="insp-input" id="roadBase" data-field="roadBase" type="number" inputmode="numeric" min="1" max="120" step="1" value="${road.base}" />
+      <p class="insp-help">In ${esc(SCENARIO_INFO[state.scenario].name)}: <strong id="inspEffective">${esc(effectiveText)}</strong></p>
+      <div class="insp-checks">
+        <label class="check">
+          <input type="checkbox" data-field="roadRush" ${road.rush ? 'checked' : ''} />
+          <span><strong>Slow in rush hour</strong><small>Adds 80% in Rush hour</small></span>
+        </label>
+        <label class="check">
+          <input type="checkbox" data-field="roadClosed" ${road.closed ? 'checked' : ''} />
+          <span><strong>Closed in road works</strong><small>Removed in Road works</small></span>
+        </label>
+      </div>
+      <button class="btn btn-danger-soft" type="button" data-action="delete-road" data-road-id="${road.id}">Delete road</button>`;
+  }
+}
+
+/* ---------------- Refresh pipeline ---------------- */
+
+function refresh(opts = {}) {
+  if (opts.selects) renderSelects();
+  ensureEndpoints();
+  computeRoute();
+  computeLab();
+  renderScenario();
+  renderMapStat();
+  renderModeButtons();
+  renderToolbar();
+  renderMap();
+  renderRouteBoard();
+  renderLabPanel();
+  renderBenchPanel();
+  renderTrace();
+  if (opts.selects) renderSelects();
+  if (opts.inspector) renderInspector();
+}
+
+/* ---------------- Editing actions ---------------- */
+
+function setEditMode(on) {
+  state.editMode = on;
+  state.tool = 'move';
+  state.pendingRoadFrom = null;
+  state.selected = null;
+  refresh({ inspector: true });
+}
+
+function setTool(tool) {
+  state.tool = tool;
+  state.pendingRoadFrom = null;
+  state.selected = null;
+  refresh({ inspector: true });
+}
+
+function addPlaceAt(x, y) {
+  const id = 'p' + state.uidPlace++;
+  const label = 'New place ' + (state.places.length + 1);
+  state.places.push({
+    id,
+    name: label,
+    x: clamp(x, 46, 954),
+    y: clamp(y, 46, 636),
+  });
+  state.selected = { type: 'place', id };
+  state.tool = 'move';
+  state.pendingRoadFrom = null;
+  refresh({ selects: true, inspector: true });
+}
+
+function tryAddRoad(secondId) {
+  const firstId = state.pendingRoadFrom;
+  if (!firstId) {
+    state.pendingRoadFrom = secondId;
+    state.selected = null;
+    refresh({ inspector: true });
+    return;
+  }
+  if (firstId === secondId) {
+    state.pendingRoadFrom = null;
+    refresh({ inspector: true });
+    return;
+  }
+  const existing = state.roads.find(
+    (r) => (r.a === firstId && r.b === secondId) || (r.a === secondId && r.b === firstId)
+  );
+  state.pendingRoadFrom = null;
+  if (existing) {
+    state.selected = { type: 'road', id: existing.id };
+    refresh({ inspector: true });
+    return;
+  }
+  const road = { id: 'r' + state.uidRoad++, a: firstId, b: secondId, base: 5, rush: false, closed: false };
+  state.roads.push(road);
+  state.selected = { type: 'road', id: road.id };
+  refresh({ inspector: true });
+}
+
+function deletePlace(id) {
+  const place = getPlace(id);
+  if (!place) return;
+  state.places = state.places.filter((p) => p.id !== id);
+  state.roads = state.roads.filter((r) => r.a !== id && r.b !== id);
+  if (state.selected && state.selected.type === 'place' && state.selected.id === id) state.selected = null;
+  if (state.selected && state.selected.type === 'road' && !getRoad(state.selected.id)) state.selected = null;
+  if (state.pendingRoadFrom === id) state.pendingRoadFrom = null;
+  ensureEndpoints();
+  refresh({ selects: true, inspector: true });
+}
+
+function deleteRoad(id) {
+  state.roads = state.roads.filter((r) => r.id !== id);
+  if (state.selected && state.selected.type === 'road' && state.selected.id === id) state.selected = null;
+  refresh({ inspector: true });
+}
+
+/* ---------------- Map pointer interactions ---------------- */
+
+function toSvgPoint(evt) {
+  const pt = els.svg.createSVGPoint();
+  pt.x = evt.clientX;
+  pt.y = evt.clientY;
+  const ctm = els.svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  const p = pt.matrixTransform(ctm.inverse());
+  return { x: p.x, y: p.y };
+}
+
+let drag = null;
+
+els.svg.addEventListener('pointerdown', (evt) => {
+  if (!state.editMode || state.tool !== 'move') return;
+  const nodeEl = evt.target.closest('[data-node-id]');
+  if (!nodeEl) return;
+  const id = nodeEl.dataset.nodeId;
+  const place = getPlace(id);
+  if (!place) return;
+  const p = toSvgPoint(evt);
+  drag = { id, dx: place.x - p.x, dy: place.y - p.y, moved: false };
+  state.selected = { type: 'place', id };
+  refresh({ inspector: true });
+  try { els.svg.setPointerCapture(evt.pointerId); } catch (_) { /* ignore */ }
+  evt.preventDefault();
+});
+
+els.svg.addEventListener('pointermove', (evt) => {
+  if (!drag) return;
+  const p = toSvgPoint(evt);
+  const place = getPlace(drag.id);
+  if (!place) return;
+  place.x = clamp(p.x + drag.dx, 46, 954);
+  place.y = clamp(p.y + drag.dy, 46, 636);
+  drag.moved = true;
+  renderMap();
+});
+
+function endDrag(evt) {
+  if (!drag) return;
+  const wasMoved = drag.moved;
+  drag = null;
+  try { els.svg.releasePointerCapture(evt.pointerId); } catch (_) { /* ignore */ }
+  if (wasMoved) {
+    state.suppressClick = true;
+    refresh();
+  }
+}
+
+els.svg.addEventListener('pointerup', endDrag);
+els.svg.addEventListener('pointercancel', endDrag);
+
+els.svg.addEventListener('click', (evt) => {
+  if (!state.editMode) return;
+  if (state.suppressClick) {
+    state.suppressClick = false;
+    return;
+  }
+
+  const nodeEl = evt.target.closest('[data-node-id]');
+  const edgeEl = evt.target.closest('[data-edge-id]');
+
+  if (state.tool === 'addPlace') {
+    if (nodeEl) return;
+    const p = toSvgPoint(evt);
+    addPlaceAt(p.x, p.y);
+    return;
+  }
+
+  if (state.tool === 'addRoad') {
+    if (nodeEl) {
+      tryAddRoad(nodeEl.dataset.nodeId);
+    } else if (state.pendingRoadFrom) {
+      state.pendingRoadFrom = null;
+      refresh({ inspector: true });
+    }
+    return;
+  }
+
+  if (state.tool === 'delete') {
+    if (nodeEl) {
+      deletePlace(nodeEl.dataset.nodeId);
+    } else if (edgeEl) {
+      deleteRoad(edgeEl.dataset.edgeId);
+    }
+    return;
+  }
+
+  // Move tool without dragging: select place or road.
+  if (nodeEl) {
+    state.selected = { type: 'place', id: nodeEl.dataset.nodeId };
+    refresh({ inspector: true });
+  } else if (edgeEl) {
+    state.selected = { type: 'road', id: edgeEl.dataset.edgeId };
+    refresh({ inspector: true });
+  } else if (state.selected) {
+    state.selected = null;
+    refresh({ inspector: true });
+  }
+});
+
+/* ---------------- Inspector events ---------------- */
+
+els.inspector.addEventListener('input', (evt) => {
+  const field = evt.target.dataset.field;
+  if (!field) return;
+
+  if (field === 'placeName' && state.selected && state.selected.type === 'place') {
+    const place = getPlace(state.selected.id);
+    if (!place) return;
+    place.name = evt.target.value;
+    refresh({ selects: true });
+    return;
+  }
+
+  if (field === 'roadBase' && state.selected && state.selected.type === 'road') {
+    const road = getRoad(state.selected.id);
+    if (!road) return;
+    const v = parseInt(evt.target.value, 10);
+    if (Number.isFinite(v) && v >= 1) {
+      road.base = clamp(v, 1, 120);
+      refresh();
+      const eff = document.getElementById('inspEffective');
+      if (eff) {
+        const cost = effectiveCost(road, state.scenario);
+        eff.textContent = cost === null ? 'closed' : `${cost} min`;
+      }
+    }
+  }
+});
+
+els.inspector.addEventListener('change', (evt) => {
+  const field = evt.target.dataset.field;
+  if (!field) return;
+
+  if (field === 'roadBase' && state.selected && state.selected.type === 'road') {
+    const road = getRoad(state.selected.id);
+    if (!road) return;
+    const v = parseInt(evt.target.value, 10);
+    road.base = clamp(Number.isFinite(v) ? v : 1, 1, 120);
+    evt.target.value = road.base;
+    refresh();
+    const eff = document.getElementById('inspEffective');
+    if (eff) {
+      const cost = effectiveCost(road, state.scenario);
+      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+    }
+    return;
+  }
+
+  if (field === 'roadRush' && state.selected && state.selected.type === 'road') {
+    const road = getRoad(state.selected.id);
+    if (!road) return;
+    road.rush = evt.target.checked;
+    refresh();
+    const eff = document.getElementById('inspEffective');
+    if (eff) {
+      const cost = effectiveCost(road, state.scenario);
+      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+    }
+    return;
+  }
+
+  if (field === 'roadClosed' && state.selected && state.selected.type === 'road') {
+    const road = getRoad(state.selected.id);
+    if (!road) return;
+    road.closed = evt.target.checked;
+    refresh();
+    const eff = document.getElementById('inspEffective');
+    if (eff) {
+      const cost = effectiveCost(road, state.scenario);
+      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+    }
+  }
+});
+
+els.inspector.addEventListener('click', (evt) => {
+  const btn = evt.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === 'close') {
+    state.selected = null;
+    refresh({ inspector: true });
+  } else if (action === 'select-road') {
+    state.selected = { type: 'road', id: btn.dataset.roadId };
+    refresh({ inspector: true });
+  } else if (action === 'delete-place') {
+    deletePlace(btn.dataset.placeId);
+  } else if (action === 'delete-road') {
+    deleteRoad(btn.dataset.roadId);
+  }
+});
+
+/* ---------------- Sidebar controls ---------------- */
+
+els.scenarioGrid.addEventListener('click', (evt) => {
+  const btn = evt.target.closest('.condition');
+  if (!btn) return;
+  state.scenario = btn.dataset.scenario;
+  refresh({ inspector: true });
+});
+
+els.fromSelect.addEventListener('change', () => {
+  state.fromId = els.fromSelect.value || null;
+  refresh();
+});
+
+els.toSelect.addEventListener('change', () => {
+  state.toId = els.toSelect.value || null;
+  refresh();
+});
+
+els.swapBtn.addEventListener('click', () => {
+  const tmp = state.fromId;
+  state.fromId = state.toId;
+  state.toId = tmp;
+  renderSelects();
+  refresh();
+});
+
+els.modeBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.mode = btn.dataset.mode;
+    refresh();
+  });
+});
+
+els.toolBtns.forEach((btn) => {
+  btn.addEventListener('click', () => setTool(btn.dataset.tool));
+});
+
+els.editToggle.addEventListener('click', () => setEditMode(!state.editMode));
+
+els.benchBtn.addEventListener('click', startScalingBench);
+
+els.traceAlgoBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.traceAlgo = btn.dataset.trace;
+    state.traceStep = 0;
+    renderTrace();
+  });
+});
+
+els.tracePrev.addEventListener('click', () => {
+  state.traceStep = Math.max(0, state.traceStep - 1);
+  renderTrace();
+});
+
+els.traceNext.addEventListener('click', () => {
+  state.traceStep += 1;
+  renderTrace();
+});
+
+els.resetBtn.addEventListener('click', () => {
+  state = freshState();
+  syncTabs();
+  refresh({ selects: true, inspector: true });
+  if (state.tab === 'lab') startScalingBench();
+});
+
+function syncTabs() {
+  els.tabBtns.forEach((btn) => {
+    const active = btn.dataset.tab === state.tab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  els.panelPlanner.hidden = state.tab !== 'planner';
+  els.panelLab.hidden = state.tab !== 'lab';
+}
+
+els.tabBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.tab = btn.dataset.tab;
+    syncTabs();
+    if (state.tab === 'lab') {
+      renderLabPanel();
+      if (!state.bench) startScalingBench();
+    }
+  });
+});
+
+/* ---------------- Start ---------------- */
+
+syncTabs();
+refresh({ selects: true, inspector: true });
