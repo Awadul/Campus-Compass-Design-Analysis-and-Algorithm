@@ -1,5 +1,6 @@
 # Campus Compass — DAA Course Project Report
 
+**Authors:** Muhammad Awais Abdullah, Nafeel Mannan
 **Project:** Campus Compass, an interactive campus route planner
 **Course topic area:** Graph algorithms, shortest paths, all-pairs shortest paths
 **Algorithms used:** BFS, Floyd–Warshall, Johnson (Bellman–Ford reweighting + Dijkstra)
@@ -275,6 +276,7 @@ Output:
 
 ```
 Campus Compass - command-line demo
+Authors: Muhammad Awais Abdullah, Nafeel Mannan
 Map: 11 places, 19 roads (19 open)
 Scenario: Normal
 Trip: Main Gate -> Cafeteria

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Campus Compass - command-line demo.
 
+Authors: Muhammad Awais Abdullah, Nafeel Mannan
+
 Solves the default campus map for the default trip (Main Gate to Cafeteria)
 in the Normal scenario and prints:
   1. the fastest route (Floyd-Warshall, all-pairs),
@@ -234,6 +236,7 @@ def main():
     edges = active_edges(scenario)
 
     print("Campus Compass - command-line demo")
+    print("Authors: Muhammad Awais Abdullah, Nafeel Mannan")
     print(f"Map: {n} places, {len(ROADS)} roads ({len(edges)} open)")
     print(f"Scenario: {SCENARIO_NAMES[scenario]}")
     print(f"Trip: {name(source)} -> {name(target)}")
