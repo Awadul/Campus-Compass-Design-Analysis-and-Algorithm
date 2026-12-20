@@ -59,8 +59,9 @@ const SCENARIO_INFO = {
 function freshState() {
   return {
     places: DEFAULT_PLACES.map((p) => ({ ...p })),
-    roads: DEFAULT_ROADS.map((r) => ({ ...r })),
+    roads: DEFAULT_ROADS.map((r) => ({ ...r, oneway: false })),
     scenario: 'normal',
+    time: 10,               // hour of day, 0-23 (10:00 is neutral traffic)
     tab: 'planner',
     editMode: false,
     tool: 'move',
@@ -112,6 +113,12 @@ const els = {
   traceNext: document.getElementById('traceNext'),
   tracePos: document.getElementById('tracePos'),
   traceNote: document.getElementById('traceNote'),
+  saveMapBtn: document.getElementById('saveMapBtn'),
+  loadMapBtn: document.getElementById('loadMapBtn'),
+  loadMapFile: document.getElementById('loadMapFile'),
+  sampleBtn: document.getElementById('sampleBtn'),
+  timeRange: document.getElementById('timeRange'),
+  timeValue: document.getElementById('timeValue'),
   editToolbar: document.getElementById('editToolbar'),
   toolBtns: Array.from(document.querySelectorAll('.tool-btn')),
   toolHint: document.getElementById('toolHint'),
@@ -170,27 +177,56 @@ function shortName(name) {
    Effective travel time of a road under the active scenario.
    Returns null when the road is closed.                     */
 
-function effectiveCost(road, scenario) {
+/* Time of day factor: traffic is heavy at 08-09 and 16-17, quieter at night.
+   10:00 and 14-15 are neutral (x1.0), so the default results stay the same. */
+const TIME_FACTORS = [
+  0.8, 0.8, 0.8, 0.8, 0.8, 0.8,
+  0.9, 1.1, 1.5, 1.5, 1.0, 1.0,
+  1.2, 1.2, 1.0, 1.0, 1.5, 1.5,
+  1.2, 1.1, 0.9, 0.9, 0.9, 0.8,
+];
+
+function timeFactor(time = state.time) {
+  return TIME_FACTORS[clamp(Math.round(time), 0, 23)];
+}
+
+function formatHour(h) {
+  return String(Math.round(h)).padStart(2, '0') + ':00';
+}
+
+function effectiveCost(road, scenario, time = state.time) {
   if (scenario === 'works' && road.closed) return null;
   let factor = 1;
-  if (scenario === 'rush' && road.rush) factor = 1.8;
-  if (scenario === 'rain') factor = 1.4;
+  if (scenario === 'rush' && road.rush) factor *= 1.8;
+  if (scenario === 'rain') factor *= 1.4;
+  factor *= timeFactor(time);
   return Math.max(1, Math.round(road.base * factor));
 }
 
-/* Build the weighted edge list for the current places and a scenario. */
-function activeEdges(scenario) {
+/* Build the weighted edge list for the current places, scenario and hour.
+   A road is one edge; set oneway: true when traffic goes only a -> b. */
+function activeEdges(scenario, time = state.time) {
   const index = new Map(state.places.map((p, i) => [p.id, i]));
   const list = [];
   for (const road of state.roads) {
     const u = index.get(road.a);
     const v = index.get(road.b);
     if (u === undefined || v === undefined) continue;
-    const cost = effectiveCost(road, scenario);
+    const cost = effectiveCost(road, scenario, time);
     if (cost === null) continue;
-    list.push({ u, v, cost, roadId: road.id });
+    list.push({ u, v, cost, roadId: road.id, oneway: !!road.oneway });
   }
   return list;
+}
+
+/* One directed arc per road, plus the reverse arc when the road is two-way. */
+function directedArcs(edges) {
+  const arcs = [];
+  for (const e of edges) {
+    arcs.push({ u: e.u, v: e.v, cost: e.cost });
+    if (!e.oneway) arcs.push({ u: e.v, v: e.u, cost: e.cost });
+  }
+  return arcs;
 }
 
 /* ---------------- Algorithms ---------------- */
@@ -198,9 +234,8 @@ function activeEdges(scenario) {
 /* BFS: fewest stops. Returns prev[v] = place before v (-1 if unseen). */
 function bfsPrev(n, edges, source) {
   const adj = Array.from({ length: n }, () => []);
-  for (const e of edges) {
-    adj[e.u].push(e.v);
-    adj[e.v].push(e.u);
+  for (const arc of directedArcs(edges)) {
+    adj[arc.u].push(arc.v);
   }
   const prev = new Array(n).fill(-1);
   prev[source] = source;
@@ -225,12 +260,10 @@ function floydWarshall(n, edges) {
   const next = Array.from({ length: n }, () => new Array(n).fill(-1));
   for (let i = 0; i < n; i++) next[i][i] = i;
 
-  for (const e of edges) {
-    if (e.cost < dist[e.u][e.v]) {
-      dist[e.u][e.v] = e.cost;
-      next[e.u][e.v] = e.v;
-      dist[e.v][e.u] = e.cost;
-      next[e.v][e.u] = e.u;
+  for (const arc of directedArcs(edges)) {
+    if (arc.cost < dist[arc.u][arc.v]) {
+      dist[arc.u][arc.v] = arc.cost;
+      next[arc.u][arc.v] = arc.v;
     }
   }
 
@@ -307,11 +340,7 @@ class MinHeap {
    4) Convert distances back: d(u,v) = d'(u,v) - h[u] + h[v].       */
 function johnson(n, edges) {
   const h = new Array(n).fill(0);
-  const dir = [];
-  for (const e of edges) {
-    dir.push([e.u, e.v, e.cost]);
-    dir.push([e.v, e.u, e.cost]);
-  }
+  const dir = directedArcs(edges).map((arc) => [arc.u, arc.v, arc.cost]);
 
   for (let i = 0; i < n - 1; i++) {
     let changed = false;
@@ -354,9 +383,9 @@ function johnson(n, edges) {
 }
 
 /* Solve one trip with the selected algorithm and scenario. */
-function solvePath(mode, scenario, source, target) {
+function solvePath(mode, scenario, source, target, time = state.time) {
   const n = state.places.length;
-  const edges = activeEdges(scenario);
+  const edges = activeEdges(scenario, time);
   let pathIdx = null;
   let ms = 0;
   let algo = '';
@@ -454,10 +483,12 @@ function computeRoute() {
     return;
   }
 
-  // Compare with the normal-weather route to explain scenario effects.
+  // Compare with the Normal route at the neutral hour (10:00) to explain
+  // what the scenario and the time of day changed.
+  const tf = timeFactor();
   let changed = false;
-  if (state.scenario !== 'normal') {
-    const base = solvePath(state.mode, 'normal', fromIdx, toIdx);
+  if (state.scenario !== 'normal' || tf !== 1) {
+    const base = solvePath(state.mode, 'normal', fromIdx, toIdx, 10);
     changed = !base.reachable || base.pathIds.join('|') !== result.pathIds.join('|');
   }
 
@@ -474,6 +505,12 @@ function computeRoute() {
     why = changed
       ? 'Rain delays changed the best route.'
       : 'Rain adds time to every road, but this route is still the best choice.';
+  } else if (tf > 1) {
+    why = changed
+      ? 'Busy roads at this hour changed the best route.'
+      : `At ${formatHour(state.time)} traffic adds time to every road, but this route is still the best choice.`;
+  } else if (tf < 1) {
+    why = 'Traffic is light at this hour, so every road is faster.';
   }
 
   state.route = {
@@ -710,9 +747,8 @@ function traceDist(d) {
 /* BFS: one step per queue level. */
 function traceBfs(n, edges, source, target) {
   const adj = Array.from({ length: n }, () => []);
-  for (const e of edges) {
-    adj[e.u].push(e.v);
-    adj[e.v].push(e.u);
+  for (const arc of directedArcs(edges)) {
+    adj[arc.u].push(arc.v);
   }
   const prev = new Array(n).fill(-1);
   prev[source] = source;
@@ -812,12 +848,10 @@ function traceFw(n, edges, source, target) {
   );
   const next = Array.from({ length: n }, () => new Array(n).fill(-1));
   for (let i = 0; i < n; i++) next[i][i] = i;
-  for (const e of edges) {
-    if (e.cost < dist[e.u][e.v]) {
-      dist[e.u][e.v] = e.cost;
-      next[e.u][e.v] = e.v;
-      dist[e.v][e.u] = e.cost;
-      next[e.v][e.u] = e.u;
+  for (const arc of directedArcs(edges)) {
+    if (arc.cost < dist[arc.u][arc.v]) {
+      dist[arc.u][arc.v] = arc.cost;
+      next[arc.u][arc.v] = arc.v;
     }
   }
 
@@ -880,11 +914,7 @@ function traceFw(n, edges, source, target) {
 
 /* Johnson: Bellman–Ford rounds, reweight pass, then Dijkstra. */
 function traceJohnson(n, edges, source, target) {
-  const dir = [];
-  for (const e of edges) {
-    dir.push([e.u, e.v, e.cost]);
-    dir.push([e.v, e.u, e.cost]);
-  }
+  const dir = directedArcs(edges).map((arc) => [arc.u, arc.v, arc.cost]);
   const h = new Array(n).fill(0);
   let checks = 0;
   let updates = 0;
@@ -1110,13 +1140,23 @@ function renderScenario() {
       ? 'Road works: no road is marked closed. Tick “Closed in road works” on a road in the editor to test it.'
       : `Road works: closes ${closedCount} marked road${closedCount === 1 ? '' : 's'}. BFS and shortest paths skip them.`;
   }
+  const tf = timeFactor();
+  note += ` Time ${formatHour(state.time)}: traffic ×${tf.toFixed(1)}.`;
   els.scenarioNote.dataset.scenario = scenario;
   els.scenarioNote.textContent = note;
 }
 
 function renderMapStat() {
-  const open = state.roads.filter((r) => effectiveCost(r, state.scenario) !== null).length;
-  els.mapStat.textContent = `${state.places.length} place${state.places.length === 1 ? '' : 's'} · ${open} road${open === 1 ? '' : 's'} open`;
+  const open = state.roads.filter((r) => effectiveCost(r, state.scenario, state.time) !== null).length;
+  els.mapStat.textContent = `${state.places.length} place${state.places.length === 1 ? '' : 's'} · ${open} road${open === 1 ? '' : 's'} open · ${formatHour(state.time)}`;
+}
+
+function renderTime() {
+  if (!els.timeRange) return;
+  const tf = timeFactor();
+  els.timeRange.value = String(state.time);
+  els.timeRange.setAttribute('aria-valuetext', `${formatHour(state.time)}`);
+  els.timeValue.textContent = `${formatHour(state.time)} · traffic ×${tf.toFixed(1)}`;
 }
 
 function renderModeButtons() {
@@ -1273,7 +1313,7 @@ function renderMap() {
     const b = byId.get(road.b);
     if (!a || !b) continue;
 
-    const cost = effectiveCost(road, state.scenario);
+    const cost = effectiveCost(road, state.scenario, state.time);
     const isClosed = cost === null;
     const isSlowed = !isClosed && cost > road.base;
     const onRoute = routeEdges.has(road.id);
@@ -1285,6 +1325,14 @@ function renderMap() {
     baseEdges += `<line class="road-casing" ${coords} />`;
     baseEdges += `<line class="${lineClass}" ${coords} />`;
     baseEdges += `<line class="road-hit" data-edge-id="${road.id}" ${coords} />`;
+
+    if (road.oneway) {
+      const ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      const ax = a.x + (b.x - a.x) * 0.72;
+      const ay = a.y + (b.y - a.y) * 0.72;
+      const arrowClass = 'road-arrow' + (isClosed ? ' is-closed' : '') + (isSelected ? ' is-selected' : '');
+      baseEdges += `<polygon class="${arrowClass}" points="-6,-5 7,0 -6,5" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)})" />`;
+    }
 
     if (onRoute) {
       routeOverlay += `<line class="route-under" ${coords} />`;
@@ -1424,7 +1472,7 @@ function renderInspector() {
       ? connected.map((r) => {
           const otherId = r.a === place.id ? r.b : r.a;
           const other = getPlace(otherId);
-          const cost = effectiveCost(r, state.scenario);
+          const cost = effectiveCost(r, state.scenario, state.time);
           const meta = cost === null ? 'closed now' : `${cost} min`;
           return `<button class="insp-road" type="button" data-action="select-road" data-road-id="${r.id}">
             <span>${esc(other ? displayName(other) : 'Missing place')}</span>
@@ -1454,17 +1502,21 @@ function renderInspector() {
     }
     const a = getPlace(road.a);
     const b = getPlace(road.b);
-    const cost = effectiveCost(road, state.scenario);
+    const cost = effectiveCost(road, state.scenario, state.time);
     const effectiveText = cost === null ? 'closed' : `${cost} min`;
     els.inspector.innerHTML = `<div class="insp-head">
         <span class="insp-kind">Road</span>
         <button class="insp-close" type="button" data-action="close" aria-label="Close road details">×</button>
       </div>
-      <p class="insp-title">${esc(a ? displayName(a) : '?')} ↔ ${esc(b ? displayName(b) : '?')}</p>
+      <p class="insp-title">${esc(a ? displayName(a) : '?')} ${road.oneway ? '→' : '↔'} ${esc(b ? displayName(b) : '?')}</p>
       <label class="insp-label" for="roadBase">Base time (minutes)</label>
       <input class="insp-input" id="roadBase" data-field="roadBase" type="number" inputmode="numeric" min="1" max="120" step="1" value="${road.base}" />
       <p class="insp-help">In ${esc(SCENARIO_INFO[state.scenario].name)}: <strong id="inspEffective">${esc(effectiveText)}</strong></p>
       <div class="insp-checks">
+        <label class="check">
+          <input type="checkbox" data-field="roadOneway" ${road.oneway ? 'checked' : ''} />
+          <span><strong>One-way road</strong><small>Traffic goes only from ${esc(a ? displayName(a) : 'A')} to ${esc(b ? displayName(b) : 'B')}</small></span>
+        </label>
         <label class="check">
           <input type="checkbox" data-field="roadRush" ${road.rush ? 'checked' : ''} />
           <span><strong>Slow in rush hour</strong><small>Adds 80% in Rush hour</small></span>
@@ -1487,6 +1539,7 @@ function refresh(opts = {}) {
   computeLab();
   renderScenario();
   renderMapStat();
+  renderTime();
   renderModeButtons();
   renderToolbar();
   renderMap();
@@ -1552,7 +1605,7 @@ function tryAddRoad(secondId) {
     refresh({ inspector: true });
     return;
   }
-  const road = { id: 'r' + state.uidRoad++, a: firstId, b: secondId, base: 5, rush: false, closed: false };
+  const road = { id: 'r' + state.uidRoad++, a: firstId, b: secondId, base: 5, rush: false, closed: false, oneway: false };
   state.roads.push(road);
   state.selected = { type: 'road', id: road.id };
   refresh({ inspector: true });
@@ -1574,6 +1627,178 @@ function deleteRoad(id) {
   state.roads = state.roads.filter((r) => r.id !== id);
   if (state.selected && state.selected.type === 'road' && state.selected.id === id) state.selected = null;
   refresh({ inspector: true });
+}
+
+/* ---------------- Save, load and larger sample maps ----------------
+   Map files are plain JSON: { places, roads, scenario, time, fromId, toId }.
+   Loading checks the data first so a bad file cannot break the app.   */
+
+function saveMap() {
+  const data = {
+    app: 'Campus Compass',
+    version: 1,
+    savedAt: new Date().toISOString(),
+    scenario: state.scenario,
+    time: state.time,
+    fromId: state.fromId,
+    toId: state.toId,
+    places: state.places,
+    roads: state.roads,
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'campus-compass-map.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function parseMapData(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return { error: 'The file does not contain a map object.' };
+  }
+  const rawPlaces = Array.isArray(obj.places) ? obj.places : null;
+  const rawRoads = Array.isArray(obj.roads) ? obj.roads : null;
+  if (!rawPlaces || !rawRoads) return { error: 'The file needs a "places" list and a "roads" list.' };
+  if (rawPlaces.length < 2 || rawPlaces.length > 400) return { error: 'A map needs between 2 and 400 places.' };
+  if (rawRoads.length > 4000) return { error: 'A map can have at most 4000 roads.' };
+
+  const places = [];
+  const ids = new Set();
+  for (const p of rawPlaces) {
+    if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id)) {
+      return { error: 'Each place needs a unique text id.' };
+    }
+    const x = Number(p.x);
+    const y = Number(p.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return { error: 'Each place needs numeric x and y positions.' };
+    ids.add(p.id);
+    places.push({
+      id: p.id,
+      name: typeof p.name === 'string' ? p.name.slice(0, 28) : 'Unnamed place',
+      x: clamp(x, 46, 954),
+      y: clamp(y, 46, 636),
+    });
+  }
+
+  const roads = [];
+  const roadIds = new Set();
+  for (const r of rawRoads) {
+    if (!r || typeof r.a !== 'string' || typeof r.b !== 'string' || !ids.has(r.a) || !ids.has(r.b) || r.a === r.b) {
+      return { error: 'Each road needs two different place ids that exist in the places list.' };
+    }
+    const base = Number(r.base);
+    if (!Number.isFinite(base)) return { error: 'Each road needs a numeric base time.' };
+    let id = typeof r.id === 'string' && r.id ? r.id : 'r' + (roads.length + 1);
+    if (roadIds.has(id)) id = 'r' + (roads.length + 1) + '-' + (roadIds.size + 1);
+    roadIds.add(id);
+    roads.push({
+      id,
+      a: r.a,
+      b: r.b,
+      base: clamp(Math.round(base), 1, 120),
+      rush: !!r.rush,
+      closed: !!r.closed,
+      oneway: !!r.oneway,
+    });
+  }
+
+  const scenario = ['normal', 'rush', 'rain', 'works'].includes(obj.scenario) ? obj.scenario : 'normal';
+  const timeNum = Number(obj.time);
+  const time = Number.isFinite(timeNum) ? clamp(Math.round(timeNum), 0, 23) : 10;
+  const fromId = typeof obj.fromId === 'string' && ids.has(obj.fromId) ? obj.fromId : null;
+  const toId = typeof obj.toId === 'string' && ids.has(obj.toId) ? obj.toId : null;
+  return { places, roads, scenario, time, fromId, toId };
+}
+
+function applyLoadedMap(data) {
+  state.places = data.places;
+  state.roads = data.roads;
+  state.scenario = data.scenario;
+  state.time = data.time;
+  state.fromId = data.fromId;
+  state.toId = data.toId;
+  state.selected = null;
+  state.pendingRoadFrom = null;
+  state.editMode = false;
+  state.tool = 'move';
+  state.traceStep = 0;
+  let maxP = state.places.length;
+  let maxR = state.roads.length;
+  for (const p of state.places) {
+    const m = /^[a-zA-Z]*?(\d+)$/.exec(p.id);
+    if (m) maxP = Math.max(maxP, parseInt(m[1], 10));
+  }
+  for (const r of state.roads) {
+    const m = /^[a-zA-Z]*?(\d+)$/.exec(r.id);
+    if (m) maxR = Math.max(maxR, parseInt(m[1], 10));
+  }
+  state.uidPlace = maxP + 1;
+  state.uidRoad = maxR + 1;
+  ensureEndpoints();
+  refresh({ selects: true, inspector: true });
+}
+
+/* Larger sample campus: 36 places in a 6 x 6 grid, 60 roads.
+   Some roads are heavy in rush hour, two are closed in road works,
+   and the two middle avenues are one-way (left to right). */
+function buildBigCampus() {
+  const names = [
+    'North Gate', 'Security Office', 'Admin Block', 'Central Library', 'Lecture Hall 1', 'Lecture Hall 2',
+    'Faculty Offices', 'Maths Block', 'Physics Lab', 'Chemistry Lab', 'CS Block', 'EE Block',
+    'Design Studio', 'Innovation Hub', 'Auditorium', 'Seminar Room', 'Bookshop', 'Bank Branch',
+    'Cafeteria', 'Student Centre', 'Medical Centre', 'Sports Complex', 'Gymnasium', 'Ground Office',
+    'Hostel A', 'Hostel B', 'Hostel C', 'Parking Lot A', 'Parking Lot B', 'Bus Stop',
+    'Research Lab', 'Bio Block', 'Business School', 'Post Office', 'Mosque', 'South Gate',
+  ];
+  const places = [];
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 6; c++) {
+      const i = r * 6 + c;
+      places.push({
+        id: 'q' + (i + 1),
+        name: names[i],
+        x: 110 + c * 154,
+        y: 130 + r * 96,
+      });
+    }
+  }
+  const roads = [];
+  const addRoad = (a, b, base, rush, closed, oneway) => {
+    roads.push({
+      id: 's' + (roads.length + 1),
+      a: 'q' + (a + 1),
+      b: 'q' + (b + 1),
+      base,
+      rush: !!rush,
+      closed: !!closed,
+      oneway: !!oneway,
+    });
+  };
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 5; c++) {
+      const i = r * 6 + c;
+      addRoad(i, i + 1, 3 + ((r * 3 + c * 5) % 6), r % 2 === 1 && c % 3 === 0, false, r === 2 || r === 3);
+    }
+  }
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 6; c++) {
+      const i = r * 6 + c;
+      const n = roads.length;
+      addRoad(i, i + 6, 3 + ((r * 5 + c * 7) % 6), c === 2 && r % 2 === 1, n === 38 || n === 51, false);
+    }
+  }
+  return {
+    places,
+    roads,
+    scenario: 'normal',
+    time: 10,
+    fromId: 'q1',
+    toId: 'q36',
+  };
 }
 
 /* ---------------- Map pointer interactions ---------------- */
@@ -1702,7 +1927,7 @@ els.inspector.addEventListener('input', (evt) => {
       refresh();
       const eff = document.getElementById('inspEffective');
       if (eff) {
-        const cost = effectiveCost(road, state.scenario);
+        const cost = effectiveCost(road, state.scenario, state.time);
         eff.textContent = cost === null ? 'closed' : `${cost} min`;
       }
     }
@@ -1722,9 +1947,17 @@ els.inspector.addEventListener('change', (evt) => {
     refresh();
     const eff = document.getElementById('inspEffective');
     if (eff) {
-      const cost = effectiveCost(road, state.scenario);
+      const cost = effectiveCost(road, state.scenario, state.time);
       eff.textContent = cost === null ? 'closed' : `${cost} min`;
     }
+    return;
+  }
+
+  if (field === 'roadOneway' && state.selected && state.selected.type === 'road') {
+    const road = getRoad(state.selected.id);
+    if (!road) return;
+    road.oneway = evt.target.checked;
+    refresh({ inspector: true });
     return;
   }
 
@@ -1735,7 +1968,7 @@ els.inspector.addEventListener('change', (evt) => {
     refresh();
     const eff = document.getElementById('inspEffective');
     if (eff) {
-      const cost = effectiveCost(road, state.scenario);
+      const cost = effectiveCost(road, state.scenario, state.time);
       eff.textContent = cost === null ? 'closed' : `${cost} min`;
     }
     return;
@@ -1748,7 +1981,7 @@ els.inspector.addEventListener('change', (evt) => {
     refresh();
     const eff = document.getElementById('inspEffective');
     if (eff) {
-      const cost = effectiveCost(road, state.scenario);
+      const cost = effectiveCost(road, state.scenario, state.time);
       eff.textContent = cost === null ? 'closed' : `${cost} min`;
     }
   }
@@ -1829,6 +2062,44 @@ els.tracePrev.addEventListener('click', () => {
 els.traceNext.addEventListener('click', () => {
   state.traceStep += 1;
   renderTrace();
+});
+
+els.timeRange.addEventListener('input', () => {
+  const v = parseInt(els.timeRange.value, 10);
+  state.time = clamp(Number.isFinite(v) ? v : 10, 0, 23);
+  refresh({ inspector: true });
+});
+
+els.saveMapBtn.addEventListener('click', saveMap);
+
+els.loadMapBtn.addEventListener('click', () => els.loadMapFile.click());
+
+els.loadMapFile.addEventListener('change', () => {
+  const file = els.loadMapFile.files && els.loadMapFile.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let obj;
+    try {
+      obj = JSON.parse(String(reader.result));
+    } catch (_) {
+      window.alert('That file is not valid JSON.');
+      return;
+    }
+    const data = parseMapData(obj);
+    if (data.error) {
+      window.alert('Could not load the map: ' + data.error);
+      return;
+    }
+    applyLoadedMap(data);
+  };
+  reader.readAsText(file);
+  els.loadMapFile.value = '';
+});
+
+els.sampleBtn.addEventListener('click', () => {
+  const data = parseMapData(buildBigCampus());
+  if (!data.error) applyLoadedMap(data);
 });
 
 els.resetBtn.addEventListener('click', () => {

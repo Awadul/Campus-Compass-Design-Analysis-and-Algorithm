@@ -4,9 +4,10 @@ Campus Compass is an interactive campus route planner for a Design and Analysis 
 
 ## What it does
 
-- Shows a campus map of places and roads, and lets the user move, add, rename and delete them.
+- Shows a campus map of places and roads, and lets the user move, add, rename and delete them. A road can be marked one-way.
 - Plans a trip by **Fastest time** (Floyd–Warshall) or **Fewest stops** (BFS).
-- Handles changing conditions: Rush hour, Heavy rain and Road works. The route updates at once.
+- Handles changing conditions: Rush hour, Heavy rain, Road works and the **time of day** (traffic ×0.8 to ×1.5). The route updates at once.
+- Saves and loads maps as JSON files, and includes a 36-place sample campus.
 - Runs an **Algorithms lab** with live timings, an all-pairs table, a step-by-step trace, and a scaling test on generated maps of 25 to 400 places.
 - Compares Floyd–Warshall with Johnson (Bellman–Ford reweighting + Dijkstra) on every pair of places.
 

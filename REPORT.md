@@ -14,6 +14,7 @@ Each road has a base travel time in minutes. Conditions change during the day:
 - **Rush hour** adds 80% to marked heavy roads.
 - **Heavy rain** adds 40% to every open road.
 - **Road works** closes marked roads.
+- **Time of day** scales every open road by a traffic factor from ×0.8 (night) to ×1.5 (08:00–09:00 and 16:00–17:00). 10:00 is neutral (×1.0).
 
 The user picks a start and a destination and asks one of two questions:
 
@@ -22,8 +23,9 @@ The user picks a start and a destination and asks one of two questions:
 
 The map is editable. A user can move places, add or delete places, add or delete roads, and change road times and flags. The route planner and the algorithm timings update after every change and every scenario switch.
 
-Formally, the map is an undirected weighted graph `G = (V, E)`.
-`V` = places, `E` = open roads under the active scenario, and `w(u, v)` = the effective travel time of the road from `u` to `v`.
+Formally, the map is a weighted graph `G = (V, E)`.
+`V` = places, `E` = open roads under the active scenario and hour, and `w(u, v)` = the effective travel time from `u` to `v`.
+A road is two-way unless it is marked **one-way**, when it gives a single arc `a → b`.
 `w` is a positive integer (rounded, at least 1). A closed road is removed from `E`.
 The default map has `V = 11` places and `E = 19` roads (17 open in Road works).
 
@@ -93,10 +95,16 @@ Counter totals on the default map (Normal, Main Gate → Cafeteria):
 - The Johnson run scans the `2E = 38` directed roads once in the Bellman–Ford round and once more across the 11 Dijkstra settles, which gives 76 checks.
 - BFS stops at the level where it finds the destination. It visits 10 places, so one place stays unvisited and is named in the last step.
 
-### 2.6 Scenario handling
+### 2.6 Scenario, time and direction handling
 
-`effectiveCost(road, scenario)` returns `null` for a closed road, else `round(base × factor)` with a minimum of 1 (`×1.8` for marked roads in Rush hour, `×1.4` for all roads in Heavy rain).
-`activeEdges` builds the edge list from only the open roads. All three algorithms read this same edge list, so they always solve the same graph.
+`effectiveCost(road, scenario, hour)` returns `null` for a closed road, else `round(base × scenario factor × traffic factor)` with a minimum of 1.
+The scenario factor is `×1.8` for marked roads in Rush hour and `×1.4` for all open roads in Heavy rain.
+The traffic factor comes from a 24-hour table: `×0.8`–`×0.9` at night, `×1.1` at 07:00 and 19:00, `×1.5` at 08:00–09:00 and 16:00–17:00, `×1.0` at 10:00–11:00 and 14:00–15:00, `×1.2` at 12:00–13:00 and 18:00.
+The default hour is 10:00, so the default results equal the base times.
+
+`activeEdges(scenario, hour)` builds the edge list from only the open roads. Each entry stores the `oneway` flag.
+`directedArcs(edges)` then gives one arc `u → v` per road, plus the reverse arc `v → u` when the road is two-way (`!oneway`).
+BFS, Floyd–Warshall, Johnson and the step trace all read this same arc list, so they always solve the same directed graph.
 
 ---
 
@@ -107,7 +115,7 @@ Counter totals on the default map (Normal, Main Gate → Cafeteria):
 - The queue holds places in non-decreasing order of their distance (number of roads) from the source. The source has distance 0.
 - A place is marked (`prev[v] !== -1`) only when it is first discovered. It is discovered from a place at level `d`, so its level is `d + 1`.
 - Assume every place at level `d` is found before any place at level `d + 1` is processed. Then every place that can be reached in `k` roads is discovered at level `k`. So the first path found to the destination has the minimum number of roads.
-- Because the map is undirected and unweighted in this mode, every open road is one hop in both directions.
+- Every open road is one hop. A one-way road adds one neighbour; a two-way road adds both.
 - If `prev[target] === -1`, no open route exists, and the app shows "No open route".
 
 ### 3.2 Floyd–Warshall returns the minimum travel time for every pair
@@ -116,7 +124,7 @@ Counter totals on the default map (Normal, Main Gate → Cafeteria):
 - **Base case (`k = -1`):** before any intermediate is allowed, the best path is a single direct road (or 0 from a place to itself). This matches the initialization.
 - **Inductive step:** a shortest path from `i` to `j` with intermediates in `{0..k}` either does not use `k` (old `dist[i][j]`) or is `i → … → k → … → j`. Both halves use only `{0..k-1}`, so their best times are `dist[i][k]` and `dist[k][j]` by the induction hypothesis. The update takes the minimum of these two cases.
 - **Path rebuild:** `next[i][j]` is set to the first hop on the best path found. `floydPath` follows `next` and stops at the target. A guard limit of `V` steps prevents loops.
-- **Undirected roads:** every road is stored in both directions, so the result is symmetric.
+- **Two-way and one-way roads:** `directedArcs` adds both arcs for a two-way road and one arc for a one-way road, so the table is exact for mixed maps. The matrix is symmetric only when every road is two-way.
 - **Non-negative weights:** the app rounds every effective time to an integer ≥ 1 (base times are ≥ 1). No negative cycle is possible, so shortest paths are well defined.
 
 ### 3.3 Johnson returns the correct all-pairs travel times
@@ -128,15 +136,15 @@ Counter totals on the default map (Normal, Main Gate → Cafeteria):
 - **Convert back:** `d(u, v) = d'(u, v) − h[u] + h[v]` recovers the true time.
 - **Lab check:** on the default map, Floyd–Warshall and Johnson agree on all `11 × 11 = 121` pairs in every scenario (Normal, Rush hour, Heavy rain, Road works). The app shows this check live. The scaling test repeats the check on generated maps up to 400 places, with the same result.
 
-### 3.4 Scenario rules keep the graph consistent
+### 3.4 Scenario, time and direction keep the graph consistent
 
-Closed roads are removed before any algorithm runs, so BFS cannot use them, Floyd–Warshall starts them at infinity, and Johnson never reweights them. All three therefore solve the same open-road graph. The planner compares the current route with the Normal route to say whether conditions changed the best path.
+Closed roads are removed before any algorithm runs, so BFS cannot use them, Floyd–Warshall starts them at infinity, and Johnson never reweights them. Time of day changes every open road's cost through the same `effectiveCost` call, and a one-way flag removes the reverse arc for every algorithm. All three therefore solve the same directed, open-road graph. The planner compares the current route with the Normal route at 10:00 to say whether conditions or the hour changed the best path.
 
 ---
 
 ## 4. Complexity analysis
 
-Let `V = |places|`, `E = |open roads|`.
+Let `V = |places|`, `E = |open roads|`. A road gives one arc when one-way and two arcs when two-way, so the arc list has at most `2E` entries.
 
 | Algorithm | One run | Lab pass (all places) | Time complexity | Space |
 |---|---|---|---|---|
@@ -216,12 +224,20 @@ What the table shows:
 Fewest stops (BFS), Normal: 4 stops, 17 min, same path as Fastest.
 Fewest stops, Road works: 4 stops, 19 min, Main Gate → Admin Block → Parking Lot → Cafeteria.
 
+Two extra checks of the new rules (against the Normal 10:00 baseline):
+
+- **Time of day:** at 08:00 the traffic factor is ×1.5, so every road rises by half. Main Gate → Cafeteria becomes 26 min on the same path, and the result board says that traffic at this hour adds time.
+- **One-way road:** mark the Main Gate–Admin Block road one-way from Admin Block to Main Gate. Main Gate can no longer use it, so the fastest route becomes Main Gate → Bus Stop → Medical Centre → Library → Cafeteria, 23 min, 5 stops.
+
 ---
 
 ## 6. Notes and limits
 
 - The app is a static web page (`index.html`, `styles.css`, `app.js`, no libraries, no build step). Run it with `python -m http.server 5500 --bind 127.0.0.1` and open `http://127.0.0.1:5500/index.html`.
-- The map is a simple undirected graph with positive integer times. There are no one-way roads and no negative times, so no negative cycles exist.
+- The map is a weighted graph with positive integer times. Roads are two-way unless marked one-way (traffic from the first place to the second only). There are no turn restrictions and no negative times, so no negative cycles exist.
+- The time-of-day control applies one traffic factor to every open road, from ×0.8 to ×1.5. It is a simple 24-hour table, not a live traffic feed.
+- **Save map** downloads the current map, scenario, hour and trip as a JSON file. **Load map** checks a JSON file before use: 2 to 400 places, up to 4,000 roads. Bad files are refused with a message.
+- **Big sample** loads a built-in 36-place, 60-road campus in a 6 × 6 grid. It has 10 one-way roads, 8 roads that slow in rush hour and 2 roads closed in Road works. The default trip North Gate → South Gate takes 39 min and 11 stops in Normal at 10:00.
 - The lab times the whole all-pairs pass for each algorithm. BFS in the lab is "BFS from every place", which is not the same computation as Floyd–Warshall or Johnson; it is included to compare the three algorithms named in the course.
 - The scaling test uses generated connected maps with about 4 roads per place and one fixed seed per size. A different road density or shape changes the exact times, but not the growth classes. Timings come from one machine and browser; compare ratios, not absolute milliseconds.
 - On large maps, BFS in the lab still means "BFS from every place" (the all-pairs stop count), so its cost grows with `V` as well as with `E`.
@@ -233,6 +249,13 @@ Fewest stops, Road works: 4 stops, 19 min, Main Gate → Admin Block → Parking
 ### Web app
 
 Run `python -m http.server 5500 --bind 127.0.0.1` in the project folder, then open `http://127.0.0.1:5500/index.html`. The app also opens directly from `index.html`.
+
+Controls for the newer features:
+
+- **Time of day** slider (planner panel): 00:00 to 23:00. 10:00 is neutral (traffic ×1.0); 08:00–09:00 and 16:00–17:00 are the busiest (×1.5).
+- **Edit map → road → One-way road**: limits traffic to the direction shown in the road title (A → B). Roads also have rush-hour and road-works flags.
+- **Big sample** (top bar): loads the 36-place sample campus.
+- **Save map / Load map** (top bar): downloads the current map as JSON and loads it back. A map file stores places, roads, scenario, hour and trip ends.
 
 ### Command-line demo (`main.py`)
 
@@ -270,4 +293,4 @@ Floyd-Warshall vs Johnson:
   Result: agree on all 121 place pairs
 ```
 
-The demo solves one fixed trip on the default map. The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.
+The demo solves one fixed trip on the default map (two-way roads, Normal, 10:00). The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.

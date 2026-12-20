@@ -29,6 +29,10 @@
     </div>
     <div class="topbar-actions">
       <span class="map-stat" id="mapStat">11 places · 19 roads open</span>
+      <button class="btn btn-top" id="sampleBtn" type="button" title="Load a 36-place sample campus">Big sample</button>
+      <button class="btn btn-top" id="saveMapBtn" type="button" title="Download this map as a JSON file">Save map</button>
+      <button class="btn btn-top" id="loadMapBtn" type="button" title="Load a map from a JSON file">Load map</button>
+      <input type="file" id="loadMapFile" accept=".json,application/json" hidden />
       <button class="btn btn-top" id="editToggle" type="button" aria-pressed="false">Edit map</button>
       <button class="btn btn-top" id="resetBtn" type="button">Reset demo</button>
     </div>
@@ -43,6 +47,12 @@
 
       <section class="panel" id="panel-planner" role="tabpanel" aria-labelledby="tab-planner">
         <p class="scenario-note" id="scenarioNote" aria-live="polite"></p>
+
+        <div class="time-row">
+          <label for="timeRange">Time of day</label>
+          <input id="timeRange" type="range" min="0" max="23" step="1" value="10" />
+          <span class="time-value" id="timeValue">10:00 · traffic ×1.0</span>
+        </div>
 
         <div class="rule"></div>
 
@@ -176,6 +186,7 @@
           <span class="legend-item"><span class="swatch"></span>Road</span>
           <span class="legend-item"><span class="swatch slowed"></span>Slowed now</span>
           <span class="legend-item"><span class="swatch closed"></span>Closed</span>
+          <span class="legend-item"><span class="legend-arrow">→</span>One-way</span>
           <span class="legend-item"><span class="swatch route"></span>Your route</span>
           <span class="legend-item"><span class="legend-ab"><b class="ab-a">A</b> start · <b class="ab-b">B</b> destination</span></span>
         </div>

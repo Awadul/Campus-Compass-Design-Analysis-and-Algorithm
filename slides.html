@@ -5,32 +5,22 @@
 <title>Campus Compass — Presentation Slides</title>
 <style>
   :root {
-    --bg: #E3EAEB;
-    --surface: #F8FAF8;
-    --surface-2: #EDF2F0;
+    --paper: #F7F8F6;
     --ink: #13282F;
-    --ink-2: #3D545C;
-    --muted: #687C83;
-    --line: #D7E0DF;
-    --line-strong: #B9C7C9;
-    --orange: #E1542B;
-    --orange-dark: #B93F1D;
-    --orange-soft: #FBE9E1;
-    --teal: #176B87;
-    --teal-soft: #DEEEF3;
-    --amber: #DE941F;
-    --green: #22543E;
-    --green-soft: #E5F1EA;
+    --body: #33474D;
+    --muted: #6B7E84;
+    --line: #D5DDDB;
+    --accent: #C8451F;
     --font-ui: "Bahnschrift", "DIN Alternate", "Franklin Gothic Medium", "Segoe UI", sans-serif;
     --font-body: "Aptos", "Segoe UI", system-ui, sans-serif;
+    --font-mono: Consolas, "Cascadia Mono", monospace;
   }
 
   * { box-sizing: border-box; }
-
   html, body { margin: 0; padding: 0; }
 
   body {
-    background: var(--bg);
+    background: #DDE3E2;
     color: var(--ink);
     font-family: var(--font-body);
     -webkit-print-color-adjust: exact;
@@ -42,43 +32,41 @@
     position: relative;
     width: 1280px;
     height: 720px;
-    padding: 42px 64px 26px;
+    padding: 52px 76px 30px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--surface);
+    background: var(--paper);
     margin: 18px auto;
-    box-shadow: 0 18px 40px -24px rgba(14, 38, 46, 0.55);
   }
 
-  .slide-head { flex: 0 0 auto; margin-bottom: 18px; }
+  .slide-head { flex: 0 0 auto; margin-bottom: 22px; }
 
-  .kicker {
-    margin: 0 0 8px;
+  .eyebrow {
+    margin: 0 0 10px;
     font-family: var(--font-ui);
     font-size: 14px;
     font-weight: 600;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--orange-dark);
+    color: var(--muted);
   }
-  .kicker.teal { color: var(--teal); }
 
   h2 {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 40px;
+    font-size: 38px;
     font-weight: 600;
-    line-height: 1.12;
-    letter-spacing: 0.005em;
+    line-height: 1.14;
+    color: var(--ink);
   }
 
   .slide-body {
     flex: 1 1 auto;
     min-height: 0;
-    font-size: 21px;
-    line-height: 1.38;
-    color: var(--ink-2);
+    font-size: 22px;
+    line-height: 1.42;
+    color: var(--body);
   }
 
   .slide-foot {
@@ -86,245 +74,175 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
     font-family: var(--font-ui);
     font-size: 12.5px;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     color: var(--muted);
   }
 
-  ul, ol { margin: 0; padding-left: 26px; }
+  p { margin: 0 0 14px; }
+  ul, ol { margin: 0 0 14px; padding-left: 28px; }
   li { margin-bottom: 10px; }
-  li strong, p strong { color: var(--ink); }
-  p { margin: 0 0 12px; }
-  .lead { font-size: 23px; color: var(--ink-2); margin-bottom: 18px; }
+  strong { color: var(--ink); }
+  code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink); }
 
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
-  .two.wide-left { grid-template-columns: 1.15fr 0.85fr; }
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .cards.four { grid-template-columns: repeat(2, 1fr); }
-
-  .card {
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 16px 18px 14px;
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 52px;
   }
-  .card h3 {
-    margin: 0 0 8px;
-    font-family: var(--font-ui);
-    font-size: 20px;
-    font-weight: 600;
+  .two.left-wide { grid-template-columns: 1.12fr 0.88fr; }
+
+  .lead { font-size: 24px; line-height: 1.4; margin-bottom: 22px; }
+
+  .key {
+    margin-top: 18px;
+    font-size: 19px;
+    line-height: 1.42;
     color: var(--ink);
-    line-height: 1.2;
   }
-  .card p, .card li { font-size: 18px; line-height: 1.36; margin-bottom: 6px; }
-  .card ul { padding-left: 20px; }
-  .card .tag {
-    display: inline-block;
-    margin-bottom: 8px;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: var(--orange-soft);
-    color: var(--orange-dark);
-    font-family: var(--font-ui);
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .card .tag.teal { background: var(--teal-soft); color: var(--teal); }
 
-  .note {
-    margin-top: 14px;
-    padding: 11px 16px;
-    border-left: 4px solid var(--orange);
-    border-radius: 8px;
-    background: var(--orange-soft);
-    font-size: 18.5px;
-    line-height: 1.38;
-    color: var(--ink-2);
-  }
-  .note.teal { border-left-color: var(--teal); background: var(--teal-soft); }
-  .note.green { border-left-color: var(--green); background: var(--green-soft); }
-
-  table.data {
+  table {
     width: 100%;
     border-collapse: collapse;
     font-size: 18.5px;
-    line-height: 1.3;
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    overflow: hidden;
+    line-height: 1.34;
+    color: var(--body);
   }
-  .table-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
-  table.data th, table.data td {
-    padding: 9px 13px;
+  th, td {
+    padding: 9px 10px;
     text-align: left;
-    border-bottom: 1px solid var(--line);
     vertical-align: top;
+    border-bottom: 1px solid var(--line);
   }
-  table.data thead th {
-    background: var(--surface-2);
+  thead th {
     font-family: var(--font-ui);
     font-size: 16px;
     font-weight: 600;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     color: var(--ink);
+    border-bottom: 2px solid var(--ink);
     white-space: nowrap;
   }
-  table.data tbody tr:last-child td { border-bottom: 0; }
-  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  table.data td.ok { color: var(--green); font-weight: 600; }
-  table.data td.hl { background: #F4F9F6; font-weight: 600; color: var(--green); }
-  table.data.small { font-size: 17.5px; }
-  table.data.small th, table.data.small td { padding: 7px 11px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.best { color: var(--ink); font-weight: 600; }
+  table.small { font-size: 17px; }
+  table.small th, table.small td { padding: 7px 9px; }
 
-  .big-facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .fact {
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 12px 16px;
+  .facts { margin: 0; padding: 0; list-style: none; }
+  .facts li {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
   }
-  .fact .n {
-    display: block;
+  .facts li:last-child { border-bottom: 0; }
+  .facts .n {
+    flex: 0 0 64px;
     font-family: var(--font-ui);
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.05;
-    color: var(--ink);
-  }
-  .fact .l { font-size: 15.5px; color: var(--muted); line-height: 1.3; }
-
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .step {
-    background: #fff;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 13px 15px;
-  }
-  .step .sn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    margin-bottom: 8px;
-    border-radius: 50%;
-    background: var(--orange);
-    color: #fff;
-    font-family: var(--font-ui);
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .step h3 {
-    margin: 0 0 5px;
-    font-family: var(--font-ui);
-    font-size: 18px;
+    font-size: 30px;
     font-weight: 600;
     color: var(--ink);
-    line-height: 1.2;
   }
-  .step p { font-size: 16.5px; line-height: 1.34; margin: 0; }
-  .step code, .mono {
-    font-family: Consolas, "Cascadia Mono", monospace;
-    font-size: 0.92em;
-    color: var(--ink);
-  }
+  .facts .l { font-size: 17px; color: var(--muted); }
 
-  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .pill {
-    display: inline-block;
-    padding: 5px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: #fff;
+  .outline-list { counter-reset: item; list-style: none; padding: 0; margin: 0; }
+  .outline-list li {
+    display: flex;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+    font-size: 21px;
+  }
+  .outline-list li:last-child { border-bottom: 0; }
+  .outline-list .idx {
+    flex: 0 0 28px;
     font-family: var(--font-ui);
-    font-size: 15.5px;
     font-weight: 600;
-    color: var(--ink-2);
+    color: var(--accent);
   }
 
-  code {
-    font-family: Consolas, "Cascadia Mono", monospace;
-    font-size: 0.9em;
-    background: var(--surface-2);
-    padding: 1px 5px;
-    border-radius: 5px;
+  .pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .pipeline h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-ui);
+    font-size: 19px;
+    font-weight: 600;
     color: var(--ink);
   }
+  .pipeline h3 span { color: var(--accent); margin-right: 6px; }
+  .pipeline p { font-size: 17px; line-height: 1.4; margin: 0; }
+
+  .rule { height: 1px; background: var(--line); margin: 16px 0; }
 
   /* Cover */
-  .slide.cover {
-    background: var(--ink);
-    color: #F4F7F6;
+  .cover {
     justify-content: space-between;
-    padding: 54px 72px 40px;
+    padding: 64px 76px 44px;
   }
-  .cover .brandline { display: flex; align-items: center; gap: 14px; }
-  .cover .mark {
-    width: 44px; height: 44px; border-radius: 12px; background: var(--orange);
-    display: inline-flex; align-items: center; justify-content: center;
-    font-family: var(--font-ui); font-size: 22px; font-weight: 600; color: #fff;
-  }
-  .cover .kicker { color: rgba(244, 247, 246, 0.72); margin: 0; }
+  .cover .eyebrow { margin-bottom: 26px; color: var(--body); }
   .cover h1 {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 92px;
+    font-size: 104px;
     font-weight: 600;
-    line-height: 0.98;
-    letter-spacing: 0.005em;
-    color: #fff;
+    line-height: 0.96;
+    letter-spacing: -0.005em;
+    color: var(--ink);
   }
-  .cover h1 span { color: #FF8A5C; }
+  .cover .bar { width: 132px; height: 6px; background: var(--accent); margin: 30px 0 26px; }
   .cover .sub {
-    margin: 18px 0 0;
+    margin: 0;
     font-size: 29px;
-    line-height: 1.28;
-    color: rgba(244, 247, 246, 0.86);
-    max-width: 900px;
+    line-height: 1.34;
+    color: var(--body);
+    max-width: 820px;
   }
-  .cover .rule { width: 120px; height: 5px; background: var(--orange); border-radius: 3px; margin: 26px 0 0; }
   .cover .meta {
-    display: flex; justify-content: space-between; align-items: flex-end; gap: 24px;
-    font-size: 17px; color: rgba(244, 247, 246, 0.7);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 30px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-size: 17px;
+    color: var(--muted);
   }
-  .cover .meta strong { display: block; color: #fff; font-family: var(--font-ui); font-size: 19px; font-weight: 600; }
-  .cover .cover-foot {
-    display: flex; justify-content: space-between; gap: 18px;
-    border-top: 1px solid rgba(244, 247, 246, 0.18);
-    padding-top: 16px;
-    font-family: var(--font-ui); font-size: 14px; letter-spacing: 0.04em;
-    color: rgba(244, 247, 246, 0.62);
+  .cover .meta strong {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
   }
 
-  /* Closing dark slide */
-  .slide.dark {
-    background: var(--ink);
-    color: rgba(244, 247, 246, 0.86);
+  /* Closing slide: only the words */
+  .closing {
+    align-items: center;
+    justify-content: center;
+    padding: 0;
   }
-  .slide.dark h2 { color: #fff; }
-  .slide.dark .slide-body { color: rgba(244, 247, 246, 0.82); }
-  .slide.dark .note { background: rgba(255, 138, 92, 0.14); color: #F4F7F6; }
-  .slide.dark .slide-foot { color: rgba(244, 247, 246, 0.55); border-top-color: rgba(244, 247, 246, 0.18); }
-  .slide.dark .card { background: rgba(244, 247, 246, 0.06); border-color: rgba(244, 247, 246, 0.18); }
-  .slide.dark .card h3 { color: #fff; }
-  .slide.dark .card p { color: rgba(244, 247, 246, 0.8); }
-  .slide.dark code { background: rgba(244, 247, 246, 0.12); color: #fff; }
-  .slide.dark p strong, .slide.dark li strong { color: #fff; }
-  .slide.dark .kicker { color: #FF8A5C; }
+  .closing h1 {
+    margin: 0;
+    font-family: var(--font-ui);
+    font-size: 88px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
 
   @media print {
     @page { size: 1280px 720px; margin: 0; }
     body { background: #fff; }
     .slide {
       margin: 0;
-      box-shadow: none;
       break-after: page;
       page-break-after: always;
     }
@@ -334,279 +252,202 @@
 </head>
 <body>
 
-<!-- 1. COVER -->
+<!-- 1. Cover -->
 <section class="slide cover">
-  <div class="brandline">
-    <span class="mark">CC</span>
-    <p class="kicker">Design and Analysis of Algorithms · Course Project</p>
-  </div>
   <div>
-    <h1>Campus <span>Compass</span></h1>
-    <p class="sub">A dynamic campus route planner that reacts to rush hour, rain and road works, and shows its algorithms at work.</p>
-    <div class="rule"></div>
+    <p class="eyebrow">Design and Analysis of Algorithms · Course Project · Bachelor level</p>
+    <h1>Campus Compass</h1>
+    <div class="bar"></div>
+    <p class="sub">A campus route planner that changes with rush hour, rain, road works and the time of day, with the algorithms, proofs and measurements open to view.</p>
   </div>
-  <div>
-    <div class="meta">
-      <div><strong>Muhammad Awais Abdullah</strong>Bachelor level · December 2026</div>
-      <div style="text-align:right"><strong>Live app + report + slides</strong>github.com/Awadul/Campus-Compass-Design-Analysis-and-Algorithm</div>
-    </div>
-    <div class="cover-foot" style="margin-top:18px">
-      <span>BFS · Floyd–Warshall · Johnson (Bellman–Ford + Dijkstra)</span>
-      <span>1 / 19</span>
-    </div>
+  <div class="meta">
+    <div><strong>Muhammad Awais Abdullah</strong>December 2026</div>
+    <div style="text-align:right"><strong>Code, report and slides</strong>github.com/Awadul/Campus-Compass-Design-Analysis-and-Algorithm</div>
   </div>
 </section>
 
-<!-- 2. ROADMAP -->
+<!-- 2. Overview -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">Roadmap</p>
+    <p class="eyebrow">Overview</p>
     <h2>What this talk covers</h2>
   </div>
   <div class="slide-body">
-    <div class="cards four" style="margin-top:6px">
-      <div class="card">
-        <span class="tag teal">1 · Context</span>
-        <h3>The setting</h3>
-        <p>A campus is a weighted graph. Conditions change during the day, so one fixed route is not enough.</p>
-      </div>
-      <div class="card">
-        <span class="tag">2 · Pretext</span>
-        <h3>Why this project</h3>
-        <p>A course needs one real artifact that joins many DAA topics. A route planner does this naturally.</p>
-      </div>
-      <div class="card">
-        <span class="tag">3 · Intent</span>
-        <h3>What we set out to do</h3>
-        <p>Correct routes under changing scenarios, an editable map, and an Algorithms lab with proof and numbers.</p>
-      </div>
-      <div class="card">
-        <span class="tag teal">4 · Solution</span>
-        <h3>What we built</h3>
-        <p>Campus Compass: a browser app with planner, scenarios, live lab, step trace and scaling test.</p>
-      </div>
+    <div class="two">
+      <ol class="outline-list">
+        <li><span class="idx">1</span><span><strong>Context.</strong> The campus as a weighted graph that changes through the day.</span></li>
+        <li><span class="idx">2</span><span><strong>Motivation.</strong> Why a static route is not enough, and why one project can carry the course topics.</span></li>
+        <li><span class="idx">3</span><span><strong>Aims.</strong> What the tool must answer and prove.</span></li>
+        <li><span class="idx">4</span><span><strong>Model.</strong> Scenarios, time of day and one-way roads.</span></li>
+      </ol>
+      <ol class="outline-list" start="5" style="counter-reset: item 4">
+        <li><span class="idx">5</span><span><strong>Solution.</strong> The planner, the editable map and the Algorithms lab.</span></li>
+        <li><span class="idx">6</span><span><strong>Algorithms.</strong> BFS, Floyd–Warshall and Johnson, with proofs and costs.</span></li>
+        <li><span class="idx">7</span><span><strong>Results.</strong> Route changes, step trace, cross-check and scaling test.</span></li>
+        <li><span class="idx">8</span><span><strong>Conclusion.</strong> Limits and the work that is now complete.</span></li>
+      </ol>
     </div>
-    <div class="note teal">
-      Then the evidence: how each algorithm works, why it is correct, its complexity, and what the measurements show.
-    </div>
+    <div class="rule"></div>
+    <p class="key">The live app supports every result shown in this talk. Run it by opening <code>index.html</code>, or run <code>python main.py</code> for the command-line demo.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>2 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>2 / 19</span></div>
 </section>
 
-<!-- 3. CONTEXT -->
+<!-- 3. Context -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">1 · Context</p>
-    <h2>A campus map is a graph that changes every hour</h2>
+    <p class="eyebrow">Context</p>
+    <h2>A campus map is a graph that changes through the day</h2>
   </div>
   <div class="slide-body">
-    <div class="two wide-left">
+    <div class="two left-wide">
       <div>
         <ul>
-          <li><strong>Places</strong> (gates, blocks, hostels, car parks) are vertices. <strong>Roads</strong> are edges. <strong>Travel time</strong> is the edge weight.</li>
-          <li><strong>Rush hour</strong> slows a few heavy roads. <strong>Heavy rain</strong> slows every road. <strong>Road works</strong> closes some roads.</li>
-          <li>A static map shows one answer. The best route at 9 a.m. may not be the best route at 2 p.m. or in rain.</li>
-          <li>Students, guests and staff need an answer that <strong>reacts to conditions</strong> and explains itself.</li>
+          <li><strong>Places</strong> such as gates, blocks, labs and car parks are vertices. <strong>Roads</strong> are edges. <strong>Travel time</strong> is the edge weight.</li>
+          <li>Conditions change: heavy roads slow at rush hour, rain slows every road, road works close roads, and traffic rises and falls with the hour.</li>
+          <li>Some roads allow traffic in one direction only. A one-way road is a directed edge.</li>
+          <li>So the fastest route at 08:00 can differ from the fastest route at 10:00, and the fewest-stops route can differ from both.</li>
         </ul>
-        <div class="note teal">
-          Model: undirected weighted graph <code>G = (V, E)</code>, positive integer road times in minutes. Closed roads are removed before any algorithm runs.
-        </div>
+        <p class="key">Model: graph <code>G = (V, E)</code> with positive integer road times in minutes. Each road is two-way unless it is marked one-way. Closed roads are removed before any algorithm runs.</p>
       </div>
       <div>
-        <div class="big-facts">
-          <div class="fact"><span class="n">11</span><span class="l">places on the default campus map</span></div>
-          <div class="fact"><span class="n">19</span><span class="l">roads, with 4 marked heavy for rush hour</span></div>
-          <div class="fact"><span class="n">17</span><span class="l">open roads in Road works (2 are closed)</span></div>
-          <div class="fact"><span class="n">4</span><span class="l">scenarios: Normal, Rush hour, Heavy rain, Road works</span></div>
-        </div>
+        <ul class="facts">
+          <li><span class="n">11</span><span class="l">places on the default campus map</span></li>
+          <li><span class="n">19</span><span class="l">roads, 4 marked heavy for rush hour</span></li>
+          <li><span class="n">17</span><span class="l">open roads in Road works (2 are closed)</span></li>
+          <li><span class="n">36</span><span class="l">places in the built-in larger sample campus</span></li>
+        </ul>
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>3 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>3 / 19</span></div>
 </section>
 
-<!-- 4. PRETEXT -->
+<!-- 4. Motivation / pretext -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">2 · Pretext</p>
+    <p class="eyebrow">Motivation</p>
     <h2>Why this project exists</h2>
   </div>
   <div class="slide-body">
-    <p class="lead">Three things came together and set the brief for the project.</p>
-    <div class="cards">
-      <div class="card">
-        <span class="tag">The course</span>
-        <h3>Many topics, one artifact</h3>
-        <p>Graphs, BFS, greedy and Dijkstra, heaps, all-pairs shortest paths, complexity. One working app can carry them all, with no loose ends.</p>
+    <p class="lead">Three reasons set the brief.</p>
+    <div class="two">
+      <div>
+        <p><strong>The course needs one artifact.</strong> Graph search, greedy methods with a heap, all-pairs shortest paths and complexity analysis are easier to defend when one working program uses them together on the same data.</p>
+        <p><strong>Campus routes depend on the hour.</strong> A fixed list of directions cannot answer “what is the fastest way now, and why did it change?”</p>
       </div>
-      <div class="card">
-        <span class="tag">The problem</span>
-        <h3>Routes depend on the hour</h3>
-        <p>A campus trip changes with rush hour, rain and closed roads. A fixed list of directions does not match the real question.</p>
-      </div>
-      <div class="card">
-        <span class="tag">The defence</span>
-        <h3>Show the work, not just the output</h3>
-        <p>Formulas alone are hard to explain live. We wanted visible steps, running counters, a proof and measured timings.</p>
+      <div>
+        <p><strong>The defence needs visible work.</strong> A printed result does not show how the algorithm reached it. We wanted every step, counter, proof and timing to be inspectable.</p>
+        <p><strong>The map should not be fixed.</strong> Another campus, a new block or a closed path should be a data change, not a code change.</p>
       </div>
     </div>
-    <div class="note">
-      Brief: build something <strong>dynamic to the scenario</strong> and useful to real people. Not bare algorithm files, but a tool that a teacher and a student can both use.
-    </div>
+    <div class="rule"></div>
+    <p class="key">Brief: build a tool that is <strong>dynamic to the scenario</strong> and useful to real people, with the algorithms and their evidence inside it.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>4 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>4 / 19</span></div>
 </section>
 
-<!-- 5. INTENT -->
+<!-- 5. Aims / intent -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">3 · Intent</p>
-    <h2>What we set out to achieve</h2>
+    <p class="eyebrow">Aims</p>
+    <h2>What the project set out to do</h2>
   </div>
   <div class="slide-body">
-    <div class="cards four">
-      <div class="card">
-        <span class="tag">Goal 1</span>
-        <h3>Answer two clear questions</h3>
-        <p>What is the <strong>fastest route</strong> in minutes? What is the route with the <strong>fewest stops</strong>?</p>
-      </div>
-      <div class="card">
-        <span class="tag">Goal 2</span>
-        <h3>React to conditions</h3>
-        <p>Switch scenario or edit the map, and the route and timings update at once. Tell the user if the best route changed.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Goal 3</span>
-        <h3>Prove correctness</h3>
-        <p>Write an argument for each algorithm and cross-check two independent all-pairs methods on every place pair.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Goal 4</span>
-        <h3>Make learning visible</h3>
-        <p>A lab with live timings, a step-by-step trace with counters, and a scaling test that shows growth in practice.</p>
-      </div>
-    </div>
-    <div class="pill-row">
-      <span class="pill">No libraries</span>
-      <span class="pill">No build step</span>
-      <span class="pill">Runs in any browser</span>
-      <span class="pill">Map is fully editable</span>
-      <span class="pill">Every number measured</span>
-    </div>
+    <ol>
+      <li><strong>Answer two questions clearly:</strong> the fastest route in minutes, and the route with the fewest stops, with the ordered places and the total time.</li>
+      <li><strong>React to conditions at once:</strong> Normal, Rush hour, Heavy rain, Road works, the time of day, and one-way roads, each applied to the same map.</li>
+      <li><strong>Prove correctness:</strong> a written argument for each algorithm, plus a live cross-check between two independent all-pairs methods on every pair of places.</li>
+      <li><strong>Measure the cost:</strong> live timings, a step-by-step trace with counters, and a scaling test that compares measured growth with the big-O prediction.</li>
+      <li><strong>Keep the project simple to run:</strong> three static files, no libraries and no build step, plus a small Python command-line demo.</li>
+    </ol>
+    <p class="key">Every aim maps to something visible in the app or the report, so each claim can be shown live during the defence.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>5 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>5 / 19</span></div>
 </section>
 
-<!-- 6. MODEL -->
+<!-- 6. Model -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">4 · The model</p>
-    <h2>Problem statement in one slide</h2>
+    <p class="eyebrow">Model</p>
+    <h2>Rules of the graph</h2>
   </div>
   <div class="slide-body">
     <div class="two">
       <div>
-        <h3 style="font-family:var(--font-ui);font-size:22px;margin:0 0 8px;color:var(--ink)">Scenario rules</h3>
-        <div class="table-wrap">
-          <table class="data small">
-            <thead><tr><th>Scenario</th><th>Rule on each road</th></tr></thead>
-            <tbody>
-              <tr><td>Normal</td><td>Base time</td></tr>
-              <tr><td>Rush hour</td><td>Marked roads × 1.8 (adds 80%)</td></tr>
-              <tr><td>Heavy rain</td><td>Every open road × 1.4 (adds 40%)</td></tr>
-              <tr><td>Road works</td><td>Marked roads are closed and removed</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:17.5px;margin-top:10px;color:var(--muted)">Effective time = round(base × factor), minimum 1 minute. All weights stay positive integers.</p>
+        <table class="small">
+          <thead><tr><th>Condition</th><th>Effect on a road</th></tr></thead>
+          <tbody>
+            <tr><td>Normal</td><td>Base time</td></tr>
+            <tr><td>Rush hour</td><td>Marked roads × 1.8 (adds 80%)</td></tr>
+            <tr><td>Heavy rain</td><td>Every open road × 1.4 (adds 40%)</td></tr>
+            <tr><td>Road works</td><td>Marked roads are removed</td></tr>
+            <tr><td>Time of day</td><td>Traffic factor × 0.8 to × 1.5</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:17px;margin-top:12px;color:var(--muted)">Effective time = round(base × scenario factor × traffic factor), minimum 1 minute. The default hour is 10:00, where traffic is ×1.0.</p>
       </div>
       <div>
-        <h3 style="font-family:var(--font-ui);font-size:22px;margin:0 0 8px;color:var(--ink)">The two questions</h3>
         <ul>
-          <li><strong>Fastest time:</strong> minimum sum of effective road times from start to destination.</li>
-          <li><strong>Fewest stops:</strong> minimum number of open roads; road times are ignored, then the real minutes of that path are shown.</li>
+          <li><strong>Fastest time:</strong> the path with the smallest sum of effective road times from start to destination.</li>
+          <li><strong>Fewest stops:</strong> the path with the fewest open roads; road times are ignored, then the real minutes of that path are shown.</li>
+          <li><strong>One-way roads:</strong> traffic may travel from the first place to the second only. All algorithms follow the arrows.</li>
         </ul>
-        <div class="note">
-          Default trip: <strong>Main Gate → Cafeteria</strong> on <code>V = 11</code> places and <code>E = 19</code> roads (17 open in Road works).
-        </div>
+        <p class="key">Traffic by hour: ×1.5 at 08:00–09:00 and 16:00–17:00, ×1.2 at 12:00–13:00, ×0.8–0.9 at night, ×1.0 at 10:00–11:00 and 14:00–15:00.</p>
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>6 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>6 / 19</span></div>
 </section>
 
-<!-- 7. SOLUTION OVERVIEW -->
+<!-- 7. Solution -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">5 · Solution</p>
+    <p class="eyebrow">Solution</p>
     <h2>Campus Compass: one app, three parts</h2>
   </div>
   <div class="slide-body">
-    <div class="cards">
-      <div class="card">
-        <span class="tag teal">Route planner</span>
-        <h3>Clear answer, with reasons</h3>
-        <ul>
-          <li>Pick <strong>From</strong> and <strong>To</strong>, then Fastest time or Fewest stops.</li>
-          <li>Route board shows total minutes, stop count and the ordered places.</li>
-          <li>Says when the scenario changed the best route, and why.</li>
-        </ul>
+    <div class="two">
+      <div>
+        <p><strong>Route planner.</strong> Choose From and To, then Fastest time or Fewest stops. The result board shows total minutes, stop count and the ordered places. When a condition changes the best route, the board says why.</p>
+        <p><strong>Dynamic, editable map.</strong> Move, add, rename and delete places; add roads with a base time, rush and road-works flags, and a one-way flag. Switch scenario or time and the map, route, matrix and timings update together.</p>
       </div>
-      <div class="card">
-        <span class="tag teal">Dynamic map</span>
-        <h3>Any campus fits</h3>
-        <ul>
-          <li>Move, add, rename and delete places; add roads with time and flags.</li>
-          <li>Rush hour, Heavy rain and Road works apply in one click.</li>
-          <li>Map, route, matrix and timings update together.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="tag teal">Algorithms lab</span>
-        <h3>Where the learning lives</h3>
-        <ul>
-          <li>Live timings for BFS, Floyd–Warshall and Johnson.</li>
-          <li>All-pairs matrix for the current scenario.</li>
-          <li>Step trace with counters, and a scaling test from 25 to 400 places.</li>
-        </ul>
+      <div>
+        <p><strong>Algorithms lab.</strong> Live timings for BFS, Floyd–Warshall and Johnson, the all-pairs matrix for the current scenario, a step trace with counters, and a scaling test from 25 to 400 places.</p>
+        <p><strong>Map files and larger maps.</strong> Save map downloads a JSON file of the current map, route ends, scenario and hour. Load map checks the file and restores it, up to 400 places. <em>Big sample</em> loads a 36-place, 60-road campus with 10 one-way roads.</p>
       </div>
     </div>
-    <div class="note teal">
-      Built as three static files — <code>index.html</code>, <code>styles.css</code>, <code>app.js</code>. No libraries, no backend. Unzip and open in a browser.
-    </div>
+    <div class="rule"></div>
+    <p class="key">Three static files: <code>index.html</code>, <code>styles.css</code>, <code>app.js</code>. Command-line demo: <code>python main.py</code> prints the fastest route, the fewest-stops route and the Floyd–Warshall vs Johnson check for the default trip.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>7 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>7 / 19</span></div>
 </section>
 
-<!-- 8. ALGORITHM MAPPING -->
+<!-- 8. Algorithm mapping -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">5 · Solution</p>
-    <h2>Each question gets the right algorithm</h2>
+    <p class="eyebrow">Solution</p>
+    <h2>Each job gets the right algorithm</h2>
   </div>
   <div class="slide-body">
-    <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th>Job</th><th>Algorithm</th><th>Why this one</th></tr></thead>
-        <tbody>
-          <tr><td>Fastest time and the all-pairs matrix</td><td><strong>Floyd–Warshall</strong></td><td>One simple triple loop solves all pairs on a small, dense map. No heap needed.</td></tr>
-          <tr><td>Fewest stops</td><td><strong>BFS</strong></td><td>Every open road costs one step, so level-by-level search gives the fewest roads.</td></tr>
-          <tr><td>Second all-pairs method and cross-check</td><td><strong>Johnson</strong></td><td>Reweighting plus Dijkstra, using a binary min-heap. Saves work on sparse maps with many places.</td></tr>
-          <tr><td>Greedy step inside Johnson</td><td><strong>Dijkstra</strong></td><td>Always settles the nearest unsettled place. Safe because reweighted times are never negative.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="note green">
-      Cross-check: Floyd–Warshall and Johnson must give the <strong>same minutes for every pair</strong>. The app shows <strong>121 / 121 pairs match</strong> on the default map, in every scenario.
-    </div>
+    <table>
+      <thead><tr><th>Job</th><th>Algorithm</th><th>Why this one</th></tr></thead>
+      <tbody>
+        <tr><td>Fastest time and the all-pairs matrix</td><td><strong>Floyd–Warshall</strong></td><td>One triple loop solves all pairs on a small map. No heap is needed.</td></tr>
+        <tr><td>Fewest stops</td><td><strong>BFS</strong></td><td>Every open road costs one step, so level-by-level search gives the fewest roads.</td></tr>
+        <tr><td>Second all-pairs method and cross-check</td><td><strong>Johnson</strong></td><td>Reweighting plus Dijkstra with a binary min-heap. Saves work on sparse maps with many places.</td></tr>
+        <tr><td>Greedy step inside Johnson</td><td><strong>Dijkstra</strong></td><td>Settles the nearest unsettled place first. Safe because reweighted times are never negative.</td></tr>
+      </tbody>
+    </table>
+    <p class="key">Cross-check: Floyd–Warshall and Johnson must give the same time for every pair. The app shows 121 / 121 pairs matching on the default map, in every scenario.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>8 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>8 / 19</span></div>
 </section>
 
 <!-- 9. BFS -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">6 · How it works</p>
+    <p class="eyebrow">How it works</p>
     <h2>BFS: fewest stops, level by level</h2>
   </div>
   <div class="slide-body">
@@ -616,35 +457,26 @@
           <li>BFS ignores road times. Every open road counts as <strong>one step</strong>.</li>
           <li>A queue holds the places of the current level. Level 0 is the start; level <code>d + 1</code> holds new places reached from level <code>d</code>.</li>
           <li><code>prev[v]</code> stores the first place that reached <code>v</code>. Following <code>prev</code> back gives the route.</li>
-          <li>The board also shows the real minutes of that route, so the user sees both stop count and time.</li>
+          <li>One-way roads add one neighbour; two-way roads add both.</li>
+          <li>The result board also shows the real minutes of that route.</li>
         </ul>
-        <div class="note green">
-          <strong>Why it is correct:</strong> the queue always holds places in non-decreasing level order. So the first time the destination is found, it is at its minimum number of roads.
-        </div>
+        <p class="key"><strong>Correctness:</strong> the queue holds places in non-decreasing level order, so the first time the destination is found, it is at its minimum number of roads.</p>
       </div>
       <div>
-        <div class="card">
-          <span class="tag teal">Cost</span>
-          <h3><code>O(V + E)</code> per source</h3>
-          <p>Each open road is checked about once from each end.</p>
-          <p>The lab runs BFS from every place: <code>O(V (V + E))</code>.</p>
-        </div>
-        <div class="card" style="margin-top:14px">
-          <span class="tag">Default map</span>
-          <h3>Main Gate → Cafeteria</h3>
-          <p>Fewest stops: <strong>4 stops, 3 roads</strong> — Main Gate → Admin Block → Library → Cafeteria. Takes 17 min in Normal.</p>
-          <p>In Road works: 4 stops, 19 min via Parking Lot.</p>
-        </div>
+        <p><strong>Cost.</strong> <code>O(V + E)</code> per source: each directed road is checked about once. The lab runs BFS from every place, which is <code>O(V(V + E))</code>.</p>
+        <div class="rule"></div>
+        <p><strong>Default map, Main Gate → Cafeteria.</strong> Fewest stops: 4 stops, 3 roads, Main Gate → Admin Block → Library → Cafeteria. Takes 17 min in Normal at 10:00.</p>
+        <p>Under Road works the fewest-stops route changes: 4 stops, 19 min via Parking Lot.</p>
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>9 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>9 / 19</span></div>
 </section>
 
-<!-- 10. FLOYD-WARSHALL -->
+<!-- 10. Floyd-Warshall -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">6 · How it works</p>
+    <p class="eyebrow">How it works</p>
     <h2>Floyd–Warshall: try every place as a bridge</h2>
   </div>
   <div class="slide-body">
@@ -652,334 +484,235 @@
       <div>
         <ul>
           <li><code>dist[i][j]</code> is the best known time from place <code>i</code> to place <code>j</code>.</li>
-          <li>Start: <code>dist[i][i] = 0</code>; a direct road gives its time; every other pair starts at ∞.</li>
-          <li>For each intermediate place <code>k</code>:<br><code>dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])</code></li>
-          <li><code>next[i][j]</code> records the first hop, so <code>floydPath</code> rebuilds the route.</li>
-          <li>One run solves <strong>all pairs at once</strong>. The planner reads <code>dist[start][destination]</code>.</li>
+          <li>Start: <code>dist[i][i] = 0</code>; a direct arc gives its time; every other pair starts at infinity.</li>
+          <li>For each intermediate place <code>k</code>: <code>dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])</code>.</li>
+          <li><code>next[i][j]</code> records the first hop, so the route can be rebuilt.</li>
+          <li>One run solves <strong>all pairs at once</strong>; the planner reads <code>dist[start][destination]</code>.</li>
         </ul>
       </div>
       <div>
-        <div class="card">
-          <span class="tag teal">Invariant</span>
-          <h3>After step <code>k</code></h3>
-          <p><code>dist[i][j]</code> is the shortest time using only intermediate places from <code>{1 … k}</code>.</p>
-          <p>A best path either skips <code>k</code> or goes <code>i → … → k → … → j</code>. Both halves are already optimal, so the <code>min</code> covers every case.</p>
-        </div>
-        <div class="pill-row" style="margin-top:14px">
-          <span class="pill">Time O(V³)</span>
-          <span class="pill">Space O(V²)</span>
-          <span class="pill">Positive weights → no negative cycles</span>
-        </div>
+        <p><strong>Invariant.</strong> After step <code>k</code>, <code>dist[i][j]</code> is the shortest time that uses only intermediate places from <code>{1 … k}</code>.</p>
+        <p>A best path either skips <code>k</code>, or goes <code>i → … → k → … → j</code>. Both halves are already optimal, so the <code>min</code> covers every case.</p>
+        <div class="rule"></div>
+        <p><strong>A two-way road becomes two arcs; a one-way road becomes one arc.</strong> So the same code solves two-way and one-way maps.</p>
+        <p><strong>Cost:</strong> time <code>O(V³)</code>, space <code>O(V²)</code>.</p>
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>10 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>10 / 19</span></div>
 </section>
 
-<!-- 11. JOHNSON -->
+<!-- 11. Johnson -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">6 · How it works</p>
+    <p class="eyebrow">How it works</p>
     <h2>Johnson: reweight once, then run Dijkstra from every place</h2>
   </div>
   <div class="slide-body">
-    <div class="steps">
-      <div class="step">
-        <span class="sn">1</span>
-        <h3>Potentials</h3>
-        <p>Add a virtual source with a 0 min road to every place. Bellman–Ford finds <code>h</code> with <code>h[v] ≤ h[u] + w(u,v)</code>.</p>
+    <div class="pipeline">
+      <div>
+        <h3><span>1</span>Potentials</h3>
+        <p>Add a virtual source with a 0 min road to every place. Bellman–Ford finds <code>h</code> with <code>h[v] ≤ h[u] + w(u, v)</code>.</p>
       </div>
-      <div class="step">
-        <span class="sn">2</span>
-        <h3>Reweight</h3>
+      <div>
+        <h3><span>2</span>Reweight</h3>
         <p><code>w′ = w + h[u] − h[v]</code>. By step 1, <code>w′ ≥ 0</code>, so Dijkstra is safe.</p>
       </div>
-      <div class="step">
-        <span class="sn">3</span>
-        <h3>Dijkstra × V</h3>
-        <p>From each place, on the reweighted roads, with a binary min-heap (<code>MinHeap</code>).</p>
+      <div>
+        <h3><span>3</span>Dijkstra × V</h3>
+        <p>From each place, on the reweighted arcs, with a binary min-heap.</p>
       </div>
-      <div class="step">
-        <span class="sn">4</span>
-        <h3>Convert back</h3>
-        <p><code>d(u,v) = d′(u,v) − h[u] + h[v]</code> gives the true minutes.</p>
+      <div>
+        <h3><span>4</span>Convert back</h3>
+        <p><code>d(u, v) = d′(u, v) − h[u] + h[v]</code> gives the true minutes.</p>
       </div>
     </div>
-    <div class="note teal" style="margin-top:18px">
-      <strong>Key idea:</strong> every path from <code>u</code> to <code>v</code> shifts by the same amount <code>h[u] − h[v]</code>. The middle <code>h</code> terms cancel, so the shortest path does not change — only its cost.
-    </div>
-    <div class="pill-row">
-      <span class="pill">Bellman–Ford cost O(VE)</span>
-      <span class="pill">Total time O(V² log V + VE)</span>
-      <span class="pill">Space O(V²)</span>
-      <span class="pill">In this app all weights are positive → h = 0 → reweight changes nothing</span>
+    <div class="rule"></div>
+    <p class="key"><strong>Key idea:</strong> every path from <code>u</code> to <code>v</code> shifts by the same amount <code>h[u] − h[v]</code>. The middle <code>h</code> terms cancel, so the shortest path does not change, only its cost.</p>
+    <div class="rule"></div>
+    <div class="two">
+      <div>
+        <p><strong>Cost:</strong> Bellman–Ford <code>O(VE)</code>, reweight <code>O(E)</code>, then <code>V</code> Dijkstra runs. Total <code>O(V² log V + VE)</code>; space <code>O(V²)</code>.</p>
+      </div>
+      <div>
+        <p><strong>In this app</strong> all road times are positive, so <code>h</code> stays 0 and the first Bellman–Ford round makes no change. The trace shows this, and reweighting leaves each road time the same.</p>
+      </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>11 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>11 / 19</span></div>
 </section>
 
-<!-- 12. CORRECTNESS -->
+<!-- 12. Correctness -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">7 · Evidence</p>
+    <p class="eyebrow">Evidence</p>
     <h2>Why the answers can be trusted</h2>
   </div>
   <div class="slide-body">
-    <div class="cards">
-      <div class="card">
-        <span class="tag teal">BFS</span>
-        <h3>Minimum roads</h3>
-        <p>A place is marked only on first discovery, from the level above. Levels never go backwards, so the first path to the destination has the fewest roads.</p>
+    <div class="two">
+      <div>
+        <p><strong>BFS.</strong> A place is marked only on first discovery, from the level above. Levels never go backwards, so the first path found to the destination has the fewest roads.</p>
+        <p><strong>Floyd–Warshall.</strong> Base case: direct arcs. Step <code>k</code> checks both cases, a path without <code>k</code> and a path through <code>k</code>. By induction the table is exact.</p>
       </div>
-      <div class="card">
-        <span class="tag teal">Floyd–Warshall</span>
-        <h3>Minimum time, all pairs</h3>
-        <p>Base case: direct roads. Step <code>k</code> checks both cases — path without <code>k</code>, or through <code>k</code>. By induction the table is exact.</p>
-      </div>
-      <div class="card">
-        <span class="tag teal">Johnson</span>
-        <h3>Exact after converting back</h3>
-        <p>Potentials make all reweighted times non-negative. Reweighting keeps the same shortest paths, and step 4 undoes the shift exactly.</p>
+      <div>
+        <p><strong>Johnson.</strong> Valid potentials make every reweighted arc non-negative, so Dijkstra is correct. Reweighting keeps the same shortest paths, and the last step undoes the shift exactly.</p>
+        <p><strong>One-way roads.</strong> They only remove arcs from the graph. All three algorithms read the same arc list, so they still solve the same problem.</p>
       </div>
     </div>
-    <div class="note green">
-      <strong>Cross-check in the app:</strong> Floyd–Warshall and Johnson agree on all <strong>121 pairs</strong> in Normal, Rush hour, Heavy rain and Road works. The scaling test agrees on every pair up to <strong>400 places (160,000 pairs)</strong>.
-    </div>
+    <div class="rule"></div>
+    <p class="key"><strong>Live cross-check.</strong> Floyd–Warshall and Johnson agree on all 121 pairs in Normal, Rush hour, Heavy rain and Road works. The scaling test agrees on every pair up to 400 places, that is 160,000 pairs.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>12 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>12 / 19</span></div>
 </section>
 
-<!-- 13. COMPLEXITY -->
+<!-- 13. Complexity -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">7 · Evidence</p>
+    <p class="eyebrow">Evidence</p>
     <h2>Complexity at a glance</h2>
   </div>
   <div class="slide-body">
-    <div class="table-wrap">
-      <table class="data">
-        <thead><tr><th>Algorithm</th><th>One run</th><th>Lab pass</th><th>Time</th><th>Space</th></tr></thead>
-        <tbody>
-          <tr><td><strong>BFS</strong></td><td>start to all places</td><td>from every place</td><td><code>O(V + E)</code> per source; <code>O(V(V + E))</code> lab</td><td><code>O(V + E)</code></td></tr>
-          <tr><td><strong>Floyd–Warshall</strong></td><td>all pairs</td><td>one run</td><td><code>O(V³)</code></td><td><code>O(V²)</code></td></tr>
-          <tr><td><strong>Johnson</strong></td><td>all pairs</td><td>one run</td><td><code>O(V² log V + VE)</code></td><td><code>O(V²)</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="two" style="margin-top:16px">
-      <div class="note" style="margin-top:0">
-        <strong>Small default map (V = 11, E = 19):</strong> BFS lab pass does about 330 step checks; Floyd–Warshall does at most 11³ = 1,331 checks; Johnson pays extra fixed work for Bellman–Ford, reweighting and the heap.
-      </div>
-      <div class="note teal" style="margin-top:0">
-        <strong>Sparse large map (E grows like 2V):</strong> Floyd–Warshall still pays V³, while Johnson grows like V² log V. This is why the winner changes with size — and the scaling test shows where.
-      </div>
+    <table>
+      <thead><tr><th>Algorithm</th><th>One run</th><th>Lab pass</th><th>Time</th><th>Space</th></tr></thead>
+      <tbody>
+        <tr><td><strong>BFS</strong></td><td>start to all places</td><td>from every place</td><td><code>O(V + E)</code>; lab <code>O(V(V + E))</code></td><td><code>O(V + E)</code></td></tr>
+        <tr><td><strong>Floyd–Warshall</strong></td><td>all pairs</td><td>one run</td><td><code>O(V³)</code></td><td><code>O(V²)</code></td></tr>
+        <tr><td><strong>Johnson</strong></td><td>all pairs</td><td>one run</td><td><code>O(V² log V + VE)</code></td><td><code>O(V²)</code></td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:17px;margin-top:10px;color:var(--muted)">V = places, E = open roads. A two-way road gives two arcs and a one-way road gives one, so arc count is at most 2E.</p>
+    <div class="two" style="margin-top:20px">
+      <p><strong>Small default map (V = 11, E = 19).</strong> BFS lab pass does about 330 step checks. Floyd–Warshall does at most 11³ = 1,331 checks. Johnson pays extra fixed work for Bellman–Ford, reweighting and the heap.</p>
+      <p><strong>Sparse large map (E grows like 2V).</strong> Floyd–Warshall still pays V³, while Johnson grows like V² log V. The winner therefore changes with size, and the scaling test shows where.</p>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>13 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>13 / 19</span></div>
 </section>
 
-<!-- 14. ROUTE RESULTS -->
+<!-- 14. Route results -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">7 · Evidence</p>
-    <h2>Live route results: the same trip, four conditions</h2>
+    <p class="eyebrow">Evidence</p>
+    <h2>One trip under four conditions, plus time and direction</h2>
   </div>
   <div class="slide-body">
-    <div class="table-wrap">
-      <table class="data small">
-        <thead><tr><th>Scenario</th><th>Best time</th><th>Best route (Main Gate → Cafeteria)</th><th>What changed</th></tr></thead>
-        <tbody>
-          <tr><td>Normal</td><td class="num"><strong>17 min</strong></td><td>Main Gate → Admin Block → Library → Cafeteria</td><td>Base case, 4 stops</td></tr>
-          <tr><td>Rush hour</td><td class="num"><strong>19 min</strong></td><td>Main Gate → Admin Block → Parking Lot → Cafeteria</td><td>Admin–Library road rises 5 → 9 min (+80%); old route would cost 21 min</td></tr>
-          <tr><td>Heavy rain</td><td class="num"><strong>24 min</strong></td><td>Same as Normal</td><td>All roads +40%; the same route stays best</td></tr>
-          <tr><td>Road works</td><td class="num"><strong>18 min</strong></td><td>Main Gate → Admin Block → Library → CS Block → Cafeteria</td><td>Library–Cafeteria road is closed, so the route detours</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="two" style="margin-top:16px">
-      <div class="note" style="margin-top:0">
-        <strong>Fewest stops changes too.</strong> Normal: 4 stops, 17 min. Road works: 4 stops, 19 min via Parking Lot, because BFS counts roads, not minutes.
-      </div>
-      <div class="note teal" style="margin-top:0">
-        <strong>Live timings on the small map:</strong> all three algorithms finish in 0.06–0.14 ms. The timer is coarse (0.1 ms), so the growth study uses larger generated maps.
-      </div>
-    </div>
+    <table class="small">
+      <thead><tr><th>Case</th><th>Best time</th><th>Best route (Main Gate → Cafeteria)</th><th>What changed</th></tr></thead>
+      <tbody>
+        <tr><td>Normal, 10:00</td><td class="num"><strong>17 min</strong></td><td>Main Gate → Admin Block → Library → Cafeteria</td><td>Base case, 4 stops</td></tr>
+        <tr><td>Rush hour</td><td class="num"><strong>19 min</strong></td><td>Main Gate → Admin Block → Parking Lot → Cafeteria</td><td>Admin–Library road rises 5 → 9 min; the old route would cost 21 min</td></tr>
+        <tr><td>Heavy rain</td><td class="num"><strong>24 min</strong></td><td>Same as Normal</td><td>All roads +40%; the same route stays best</td></tr>
+        <tr><td>Road works</td><td class="num"><strong>18 min</strong></td><td>Main Gate → Admin Block → Library → CS Block → Cafeteria</td><td>Library–Cafeteria road is closed</td></tr>
+        <tr><td>Normal, 08:00</td><td class="num"><strong>26 min</strong></td><td>Same as Normal</td><td>Traffic ×1.5 on every road; the board says why</td></tr>
+        <tr><td>Admin–Gate one-way (Admin → Gate)</td><td class="num"><strong>23 min</strong></td><td>Main Gate → Bus Stop → Medical Centre → Library → Cafeteria</td><td>The first road can no longer be used from Main Gate</td></tr>
+      </tbody>
+    </table>
+    <p class="key">Fewest stops also reacts. Normal: 4 stops, 17 min. Road works: 4 stops, 19 min via Parking Lot. Live timings on the small map are 0.06 to 0.14 ms, below the 0.1 ms timer step.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>14 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>14 / 19</span></div>
 </section>
 
-<!-- 15. STEP TRACE -->
+<!-- 15. Step trace -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker teal">8 · Learning lab</p>
-    <h2>Step trace: watch the algorithm think</h2>
+    <p class="eyebrow">Learning lab</p>
+    <h2>Step trace: watch the algorithm work</h2>
   </div>
   <div class="slide-body">
-    <div class="two wide-left">
+    <div class="two left-wide">
       <div>
-        <div class="table-wrap">
-          <table class="data small">
-            <thead><tr><th>Trace</th><th>One step shows</th><th class="num">Steps</th><th class="num">Checks</th><th class="num">Updates</th></tr></thead>
-            <tbody>
-              <tr><td><strong>BFS</strong></td><td>One queue level: new places, who found them, the queue</td><td class="num">5</td><td class="num">21</td><td class="num">9</td></tr>
-              <tr><td><strong>Floyd–Warshall</strong></td><td>One bridge <code>k</code>: every pair that got shorter, old → new</td><td class="num">13</td><td class="num">1,144</td><td class="num">104</td></tr>
-              <tr><td><strong>Johnson</strong></td><td>Bellman–Ford rounds, reweight, one Dijkstra settle per place</td><td class="num">15</td><td class="num">76</td><td class="num">10</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:17px;margin-top:9px;color:var(--muted)">Totals from the default map: Normal scenario, Main Gate → Cafeteria. Switch algorithm taps, then Prev / Next.</p>
+        <table class="small">
+          <thead><tr><th>Trace</th><th>One step shows</th><th class="num">Steps</th><th class="num">Checks</th><th class="num">Updates</th></tr></thead>
+          <tbody>
+            <tr><td><strong>BFS</strong></td><td>One queue level: new places, who found them, the queue</td><td class="num">5</td><td class="num">21</td><td class="num">9</td></tr>
+            <tr><td><strong>Floyd–Warshall</strong></td><td>One bridge <code>k</code>: every pair that got shorter, old → new</td><td class="num">13</td><td class="num">1,144</td><td class="num">104</td></tr>
+            <tr><td><strong>Johnson</strong></td><td>Bellman–Ford rounds, reweight, one Dijkstra settle per place</td><td class="num">15</td><td class="num">76</td><td class="num">10</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:17px;margin-top:10px;color:var(--muted)">Totals for the default map, Normal, 10:00, Main Gate → Cafeteria. Pick an algorithm, then use Prev and Next.</p>
       </div>
       <div>
-        <div class="card">
-          <span class="tag teal">What the counters mean</span>
-          <h3>Checks and Updates</h3>
-          <p><strong>Checks:</strong> one road scan, or one <code>min()</code> comparison in Floyd–Warshall.</p>
-          <p><strong>Updates:</strong> a new place found, a shorter distance, or a lower <code>h</code> value.</p>
-        </div>
-        <div class="card" style="margin-top:12px">
-          <span class="tag">Read the numbers</span>
-          <h3>1,144 vs 1,331</h3>
-          <p>Floyd–Warshall skips pairs when <code>i</code> cannot reach <code>k</code> yet, so it does fewer checks than the worst case V³.</p>
-          <p>Johnson: 38 road scans in the Bellman–Ford round, 38 more in Dijkstra → 76.</p>
-        </div>
+        <p><strong>Checks</strong> count one road scan, or one <code>min()</code> comparison in Floyd–Warshall. <strong>Updates</strong> count a new place found, a shorter distance, or a lower <code>h</code> value.</p>
+        <p><strong>1,144 is below 1,331.</strong> Floyd–Warshall skips pairs when <code>i</code> cannot reach <code>k</code> yet, so it does fewer checks than the worst case V³.</p>
+        <p><strong>Johnson's 76 checks.</strong> 38 arcs are scanned once in the Bellman–Ford round and once more across the 11 Dijkstra settles.</p>
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>15 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>15 / 19</span></div>
 </section>
 
-<!-- 16. SCALING -->
+<!-- 16. Scaling -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">7 · Evidence</p>
+    <p class="eyebrow">Evidence</p>
     <h2>Scaling test: growth on generated maps</h2>
   </div>
   <div class="slide-body">
-    <div class="table-wrap">
-      <table class="data small">
-        <thead><tr><th class="num">Places (V)</th><th class="num">Roads (E)</th><th class="num">BFS, all sources</th><th class="num">Floyd–Warshall</th><th class="num">Johnson</th><th>Same times on every pair?</th></tr></thead>
-        <tbody>
-          <tr><td class="num">25</td><td class="num">50</td><td class="num">0.36 ms</td><td class="num">0.39 ms</td><td class="num">0.75 ms</td><td class="ok">Yes · 625 pairs</td></tr>
-          <tr><td class="num">50</td><td class="num">100</td><td class="num">1.46 ms</td><td class="num">2.30 ms</td><td class="num">4.13 ms</td><td class="ok">Yes · 2,500 pairs</td></tr>
-          <tr><td class="num">100</td><td class="num">200</td><td class="num">5.58 ms</td><td class="num">11.12 ms</td><td class="num">13.18 ms</td><td class="ok">Yes · 10,000 pairs</td></tr>
-          <tr><td class="num">200</td><td class="num">400</td><td class="num">23.4 ms</td><td class="num">93.6 ms</td><td class="num hl">71.2 ms</td><td class="ok">Yes · 40,000 pairs</td></tr>
-          <tr><td class="num">400</td><td class="num">800</td><td class="num">97.7 ms</td><td class="num">643 ms</td><td class="num hl">301 ms</td><td class="ok">Yes · 160,000 pairs</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="cards" style="margin-top:14px">
-      <div class="card">
-        <span class="tag">Floyd–Warshall</span>
-        <p>100 → 400 places: time rises <strong>≈ 58×</strong>. Theory predicts 4³ = 64× for <code>O(V³)</code>.</p>
+    <table class="small">
+      <thead><tr><th class="num">Places (V)</th><th class="num">Roads (E)</th><th class="num">BFS, all sources</th><th class="num">Floyd–Warshall</th><th class="num">Johnson</th><th>Same times on every pair?</th></tr></thead>
+      <tbody>
+        <tr><td class="num">25</td><td class="num">50</td><td class="num">0.36 ms</td><td class="num">0.39 ms</td><td class="num">0.75 ms</td><td>Yes, 625 pairs</td></tr>
+        <tr><td class="num">50</td><td class="num">100</td><td class="num">1.46 ms</td><td class="num">2.30 ms</td><td class="num">4.13 ms</td><td>Yes, 2,500 pairs</td></tr>
+        <tr><td class="num">100</td><td class="num">200</td><td class="num">5.58 ms</td><td class="num">11.12 ms</td><td class="num">13.18 ms</td><td>Yes, 10,000 pairs</td></tr>
+        <tr><td class="num">200</td><td class="num">400</td><td class="num">23.4 ms</td><td class="num">93.6 ms</td><td class="num best">71.2 ms</td><td>Yes, 40,000 pairs</td></tr>
+        <tr><td class="num">400</td><td class="num">800</td><td class="num">97.7 ms</td><td class="num">643 ms</td><td class="num best">301 ms</td><td>Yes, 160,000 pairs</td></tr>
+      </tbody>
+    </table>
+    <div class="two" style="margin-top:20px">
+      <div>
+        <p><strong>Floyd–Warshall</strong> rises about 58× from 100 to 400 places, against 4³ = 64× predicted by <code>O(V³)</code>.</p>
+        <p><strong>Johnson</strong> takes the lead at 200 places and is about 2.1× faster at 400 (301 vs 643 ms). Its growth is about 23×, predicted about 24×.</p>
       </div>
-      <div class="card">
-        <span class="tag">Johnson</span>
-        <p>Takes the lead at 200 places, and is <strong>≈ 2.1× faster</strong> at 400 (301 vs 643 ms). Growth ≈ 23×, theory ≈ 24×.</p>
-      </div>
-      <div class="card">
-        <span class="tag teal">BFS</span>
-        <p>25 → 400 places: <strong>≈ 270×</strong> against 256× predicted (<code>E = 2V</code>, so <code>O(V²)</code>). Cheapest pass; ignores road times.</p>
+      <div>
+        <p><strong>BFS</strong> rises about 270× from 25 to 400 places, against 256× predicted: with <code>E = 2V</code>, its pass is <code>O(V²)</code>. It stays the cheapest pass because it ignores road times.</p>
+        <p style="font-size:16.5px;color:var(--muted)">Median of 4 runs. Connected random maps, 2 roads per place, weights 1–10. Fast calls repeat until 60 ms passes, to beat the timer step.</p>
       </div>
     </div>
-    <p style="font-size:15.5px;margin-top:10px;color:var(--muted)">Median of 4 full runs. Connected random maps with 2 roads per place, weights 1–10. Fast calls repeat until 60 ms passes, to beat the 0.1 ms browser timer.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>16 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>16 / 19</span></div>
 </section>
 
-<!-- 17. VALUE & LIMITS -->
+<!-- 17. Limits -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">9 · Value</p>
-    <h2>What the solution provides — and where it stops</h2>
+    <p class="eyebrow">Scope</p>
+    <h2>What the tool does not claim</h2>
   </div>
   <div class="slide-body">
-    <div class="cards">
-      <div class="card">
-        <span class="tag teal">For map users</span>
-        <h3>A route that fits the hour</h3>
-        <ul>
-          <li>Fastest or fewest stops in one click.</li>
-          <li>Scenario changes update the route at once.</li>
-          <li>The app explains why the best route changed.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="tag teal">For learning and defence</span>
-        <h3>No black boxes</h3>
-        <ul>
-          <li>Step trace shows queue levels, bridges <code>k</code> and Dijkstra settles.</li>
-          <li>Counters make the work concrete.</li>
-          <li>Proof, complexity and measurements sit side by side.</li>
-        </ul>
-      </div>
-      <div class="card">
-        <span class="tag">Limits</span>
-        <h3>Honest scope</h3>
-        <ul>
-          <li>Undirected roads, positive weights only: no negative cycles.</li>
-          <li>Timings come from one machine and browser: compare ratios, not raw ms.</li>
-          <li>Not live GPS. BFS lab pass and APSP answer different jobs.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="note">
-      <strong>Extra value:</strong> the map is editable, so the same app can model any campus or small road network without code changes.
-    </div>
+    <ul>
+      <li><strong>Positive times only.</strong> Every road time is rounded to at least 1 minute, so there are no negative weights and no negative cycles. Johnson could handle negative roads, Floyd–Warshall would need no negative cycles.</li>
+      <li><strong>Two kinds of road.</strong> Roads are two-way or one-way from the first place to the second. There are no turn restrictions and no lanes with different times.</li>
+      <li><strong>One machine, one browser.</strong> Timings come from one computer. They are useful for ratios and growth classes, not as absolute speed claims.</li>
+      <li><strong>BFS is a different question.</strong> The lab pass runs BFS from every place to count stops, not minutes. It is compared in time, never in distance, with the all-pairs methods.</li>
+      <li><strong>Map data is local.</strong> Maps are saved and loaded as JSON files in the browser. There is no server, no account and no live traffic feed.</li>
+    </ul>
+    <p class="key">Within this scope, every route, matrix and trace is computed live from the same open-road arc list.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>17 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>17 / 19</span></div>
 </section>
 
-<!-- 18. CONCLUSION -->
+<!-- 18. Conclusion -->
 <section class="slide">
   <div class="slide-head">
-    <p class="kicker">10 · Conclusion</p>
+    <p class="eyebrow">Conclusion</p>
     <h2>One dynamic planner, three algorithms, measured proof</h2>
   </div>
   <div class="slide-body">
     <ul>
-      <li><strong>The app answers real questions.</strong> Main Gate → Cafeteria: 17 min in Normal, 19 min in Rush hour via Parking Lot, 24 min in Heavy rain, 18 min in Road works. Fewest stops can pick a different route again.</li>
-      <li><strong>The theory holds in practice.</strong> Floyd–Warshall follows <code>O(V³)</code> growth (≈ 58× for 100 → 400 places). Johnson follows <code>O(V² log V + VE)</code> (≈ 23×) and wins from 200 places on sparse maps.</li>
+      <li><strong>The app answers real questions.</strong> Main Gate → Cafeteria: 17 min in Normal at 10:00, 19 min in Rush hour via Parking Lot, 24 min in Heavy rain, 18 min in Road works. A busy hour raises Normal to 26 min, and a one-way road can change the route again.</li>
+      <li><strong>The theory holds in practice.</strong> Floyd–Warshall follows <code>O(V³)</code> growth (about 58× for 100 to 400 places). Johnson follows <code>O(V² log V + VE)</code> (about 23×) and wins from 200 places on sparse maps.</li>
       <li><strong>The results agree.</strong> Floyd–Warshall and Johnson match on every pair in every scenario and at every generated size, up to 160,000 pairs.</li>
-      <li><strong>The lab makes it teachable.</strong> Step trace turns each loop into a visible step with checks and updates, for the defence and for juniors.</li>
+      <li><strong>The lab makes it teachable.</strong> The step trace turns each loop into a visible step with checks and updates, for the defence and for juniors.</li>
     </ul>
-    <div class="note teal">
-      <strong>Future work:</strong> one-way roads, time-dependent road times, saving and loading maps, and larger real campus maps.
-    </div>
+    <div class="rule"></div>
+    <p class="key"><strong>Work from the earlier plan, now done:</strong> one-way roads, time-dependent road times, save and load of maps, and a larger 36-place campus. Remaining next steps: real campus data, turn restrictions, and live traffic.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>18 / 19</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>18 / 19</span></div>
 </section>
 
-<!-- 19. THANK YOU -->
-<section class="slide dark">
-  <div class="slide-head">
-    <p class="kicker">Thank you</p>
-    <h2>Questions and live demo</h2>
-  </div>
-  <div class="slide-body">
-    <p class="lead" style="color:rgba(244,247,246,0.82)">Open the app and try the default trip: Main Gate → Cafeteria.</p>
-    <div class="cards">
-      <div class="card">
-        <span class="tag">Demo in 2 minutes</span>
-        <h3>Planner</h3>
-        <p>Switch Normal → Rush hour and watch the route move to Parking Lot. Switch to Road works and watch the detour.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Demo in 2 minutes</span>
-        <h3>Algorithms lab</h3>
-        <p>Step trace → Floyd–Warshall, press Next a few times. Then Scaling test → Run test and read the table.</p>
-      </div>
-      <div class="card">
-        <span class="tag">Take it with you</span>
-        <h3>Links and files</h3>
-        <p>Repo: <strong>github.com/Awadul/Campus-Compass-Design-Analysis-and-Algorithm</strong></p>
-        <p>Run: open <code>index.html</code>, or serve the folder on port 5500.</p>
-      </div>
-    </div>
-    <div class="note" style="margin-top:16px;border-left-color:var(--orange);background:rgba(255,138,92,0.14)">
-      Thank you for your attention. The full argument, tables and limits are in <code>REPORT.md</code>.
-    </div>
-  </div>
-  <div class="slide-foot"><span>Campus Compass · Muhammad Awais Abdullah</span><span>19 / 19</span></div>
+<!-- 19. Closing -->
+<section class="slide closing">
+  <h1>Thank you</h1>
 </section>
 
 </body>
