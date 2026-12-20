@@ -29,7 +29,7 @@ Then open `http://127.0.0.1:5500/index.html`.
 | `app.js` | Map data, scenario rules, algorithms, trace and scaling test |
 | `REPORT.md` | Course report: problem, correctness, complexity, timings and limits |
 | `slides.html` | Source of the presentation slides (16:9 pages, prints to PDF) |
-| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: context, pretext, intent and solution (21 pages) |
+| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: context, pretext, intent and solution (19 pages) |
 
 ## Report in short
 

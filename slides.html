@@ -316,21 +316,8 @@
   .slide.dark .card h3 { color: #fff; }
   .slide.dark .card p { color: rgba(244, 247, 246, 0.8); }
   .slide.dark code { background: rgba(244, 247, 246, 0.12); color: #fff; }
+  .slide.dark p strong, .slide.dark li strong { color: #fff; }
   .slide.dark .kicker { color: #FF8A5C; }
-
-  /* Notes pages */
-  .slide.notes { background: #fff; padding: 38px 58px 26px; }
-  .slide.notes h2 { font-size: 32px; margin-bottom: 4px; }
-  .slide.notes .slide-body { font-size: 16.5px; line-height: 1.36; }
-  .slide.notes table.data { font-size: 15.5px; }
-  .slide.notes table.data th, .slide.notes table.data td { padding: 6px 10px; }
-  .notes-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
-  .notes-cols h3, .slide.notes h3 {
-    font-family: var(--font-ui); font-size: 18px; font-weight: 600; color: var(--ink);
-    margin: 0 0 6px;
-  }
-  .slide.notes ul { padding-left: 20px; }
-  .slide.notes li { margin-bottom: 5px; }
 
   @media print {
     @page { size: 1280px 720px; margin: 0; }
@@ -365,7 +352,7 @@
     </div>
     <div class="cover-foot" style="margin-top:18px">
       <span>BFS · Floyd–Warshall · Johnson (Bellman–Ford + Dijkstra)</span>
-      <span>1 / 21</span>
+      <span>1 / 19</span>
     </div>
   </div>
 </section>
@@ -403,7 +390,7 @@
       Then the evidence: how each algorithm works, why it is correct, its complexity, and what the measurements show.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>2 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>2 / 19</span></div>
 </section>
 
 <!-- 3. CONTEXT -->
@@ -435,7 +422,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>3 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>3 / 19</span></div>
 </section>
 
 <!-- 4. PRETEXT -->
@@ -467,7 +454,7 @@
       Brief: build something <strong>dynamic to the scenario</strong> and useful to real people. Not bare algorithm files, but a tool that a teacher and a student can both use.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>4 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>4 / 19</span></div>
 </section>
 
 <!-- 5. INTENT -->
@@ -507,7 +494,7 @@
       <span class="pill">Every number measured</span>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>5 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>5 / 19</span></div>
 </section>
 
 <!-- 6. MODEL -->
@@ -545,7 +532,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>6 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>6 / 19</span></div>
 </section>
 
 <!-- 7. SOLUTION OVERVIEW -->
@@ -588,7 +575,7 @@
       Built as three static files — <code>index.html</code>, <code>styles.css</code>, <code>app.js</code>. No libraries, no backend. Unzip and open in a browser.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>7 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>7 / 19</span></div>
 </section>
 
 <!-- 8. ALGORITHM MAPPING -->
@@ -613,7 +600,7 @@
       Cross-check: Floyd–Warshall and Johnson must give the <strong>same minutes for every pair</strong>. The app shows <strong>121 / 121 pairs match</strong> on the default map, in every scenario.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>8 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>8 / 19</span></div>
 </section>
 
 <!-- 9. BFS -->
@@ -651,7 +638,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>9 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>9 / 19</span></div>
 </section>
 
 <!-- 10. FLOYD-WARSHALL -->
@@ -686,7 +673,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>10 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>10 / 19</span></div>
 </section>
 
 <!-- 11. JOHNSON -->
@@ -728,7 +715,7 @@
       <span class="pill">In this app all weights are positive → h = 0 → reweight changes nothing</span>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>11 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>11 / 19</span></div>
 </section>
 
 <!-- 12. CORRECTNESS -->
@@ -759,7 +746,7 @@
       <strong>Cross-check in the app:</strong> Floyd–Warshall and Johnson agree on all <strong>121 pairs</strong> in Normal, Rush hour, Heavy rain and Road works. The scaling test agrees on every pair up to <strong>400 places (160,000 pairs)</strong>.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>12 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>12 / 19</span></div>
 </section>
 
 <!-- 13. COMPLEXITY -->
@@ -788,7 +775,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>13 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>13 / 19</span></div>
 </section>
 
 <!-- 14. ROUTE RESULTS -->
@@ -818,7 +805,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>14 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>14 / 19</span></div>
 </section>
 
 <!-- 15. STEP TRACE -->
@@ -858,7 +845,7 @@
       </div>
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>15 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>15 / 19</span></div>
 </section>
 
 <!-- 16. SCALING -->
@@ -896,7 +883,7 @@
     </div>
     <p style="font-size:15.5px;margin-top:10px;color:var(--muted)">Median of 4 full runs. Connected random maps with 2 roads per place, weights 1–10. Fast calls repeat until 60 ms passes, to beat the 0.1 ms browser timer.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>16 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>16 / 19</span></div>
 </section>
 
 <!-- 17. VALUE & LIMITS -->
@@ -939,7 +926,7 @@
       <strong>Extra value:</strong> the map is editable, so the same app can model any campus or small road network without code changes.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>17 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>17 / 19</span></div>
 </section>
 
 <!-- 18. CONCLUSION -->
@@ -959,7 +946,7 @@
       <strong>Future work:</strong> one-way roads, time-dependent road times, saving and loading maps, and larger real campus maps.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>18 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>18 / 19</span></div>
 </section>
 
 <!-- 19. THANK YOU -->
@@ -992,91 +979,7 @@
       Thank you for your attention. The full argument, tables and limits are in <code>REPORT.md</code>.
     </div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · Muhammad Awais Abdullah</span><span>19 / 21</span></div>
-</section>
-
-<!-- 20. SPEAKER NOTES 1 -->
-<section class="slide notes">
-  <div class="slide-head">
-    <p class="kicker">Appendix · not for projection</p>
-    <h2>Speaker notes (slides 1–10)</h2>
-  </div>
-  <div class="slide-body">
-    <div class="notes-cols">
-      <div>
-        <ul>
-          <li><strong>Slide 1 (cover):</strong> Say the name and the one-line promise: a route planner that changes with conditions and shows its algorithms.</li>
-          <li><strong>Slide 2 (roadmap):</strong> Point to the four parts. Say the evidence comes after the solution.</li>
-          <li><strong>Slide 3 (context):</strong> Map = graph. Stress that conditions are part of the model, not an afterthought. Mention 11 places, 19 roads.</li>
-          <li><strong>Slide 4 (pretext):</strong> Be direct: the course asked for one artifact; campus routes change; we wanted to defend with proof, not only formulas.</li>
-          <li><strong>Slide 5 (intent):</strong> Read the four goals in order. Say every goal maps to something visible in the app.</li>
-          <li><strong>Slide 6 (model):</strong> Explain the ×1.8 and ×1.4 rules and that closed roads leave the graph before any algorithm runs.</li>
-          <li><strong>Slide 7 (solution):</strong> Show the three parts. Mention: three static files, no libraries, no build step.</li>
-          <li><strong>Slide 8 (mapping):</strong> BFS answers stops, not minutes. Floyd–Warshall answers time and the all-pairs matrix. Johnson is the second method and cross-check.</li>
-          <li><strong>Slide 9 (BFS):</strong> Draw level 0, 1, 2 on the board if you can. Say the queue never goes back a level, so the first hit on the target is optimal.</li>
-          <li><strong>Slide 10 (Floyd–Warshall):</strong> Stress the invariant: after step k, only bridges 1..k are allowed. Positive weights mean no negative cycles.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Numbers to have ready</h3>
-        <table class="data">
-          <thead><tr><th>Item</th><th>Value</th></tr></thead>
-          <tbody>
-            <tr><td>Default map</td><td>11 places, 19 roads; 17 open in Road works</td></tr>
-            <tr><td>Default trip</td><td>Main Gate → Cafeteria</td></tr>
-            <tr><td>Normal / Rush / Rain / Works</td><td>17 / 19 / 24 / 18 min</td></tr>
-            <tr><td>Rush hour detour</td><td>via Parking Lot, 19 vs 21 min</td></tr>
-            <tr><td>Road works detour</td><td>via CS Block (Library–Cafeteria closed)</td></tr>
-            <tr><td>Cross-check</td><td>121 / 121 pairs match, all scenarios</td></tr>
-            <tr><td>Fewest stops</td><td>4 stops, 3 roads (Normal)</td></tr>
-            <tr><td>Total pages</td><td>19 slides + 2 notes pages</td></tr>
-          </tbody>
-        </table>
-        <div class="note teal" style="font-size:15.5px;padding:9px 12px">
-          Timing guide: slides 1–8 ≈ 5 min, slides 9–13 ≈ 4 min, slides 14–16 ≈ 3 min, slides 17–19 ≈ 2 min, demo + questions 2–3 min.
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>20 / 21</span></div>
-</section>
-
-<!-- 21. SPEAKER NOTES 2 -->
-<section class="slide notes">
-  <div class="slide-head">
-    <p class="kicker">Appendix · not for projection</p>
-    <h2>Speaker notes (slides 11–19) and likely questions</h2>
-  </div>
-  <div class="slide-body">
-    <div class="notes-cols">
-      <div>
-        <h3>Speaking notes</h3>
-        <ul>
-          <li><strong>Slide 11 (Johnson):</strong> Walk the four boxes left to right. Say the middle h terms cancel along any path, so shortest paths do not change.</li>
-          <li><strong>Slide 12 (correctness):</strong> One sentence per algorithm. Point at the 121 / 121 check and 160,000 pairs.</li>
-          <li><strong>Slide 13 (complexity):</strong> Say the small map hides the difference; the scaling test reveals it.</li>
-          <li><strong>Slide 14 (routes):</strong> Read the Rush hour row and the Road works row. Offer to show it live.</li>
-          <li><strong>Slide 15 (step trace):</strong> Say Checks = road scans or min() comparisons; Updates = changes to the stored result. Mention 1,144 &lt; 1,331 because pairs are skipped.</li>
-          <li><strong>Slide 16 (scaling):</strong> Compare measured growth with theory: 58× vs 64×, 23× vs 24×, 270× vs 256×. Stress medians of 4 runs.</li>
-          <li><strong>Slide 17 (value):</strong> Give one user benefit, one learning benefit, one honest limit.</li>
-          <li><strong>Slide 18 (conclusion):</strong> End on the one-sentence message.</li>
-          <li><strong>Slide 19 (demo):</strong> If time is short, do the Rush hour switch and the FW trace only. Then invite questions.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>Likely questions and short answers</h3>
-        <ul>
-          <li><strong>Why use Floyd–Warshall if Johnson is faster at 400?</strong> The campus has 11 places. On small, dense maps V³ is tiny and Floyd–Warshall has no extra set-up. Johnson is kept for sparse large maps and as an independent cross-check.</li>
-          <li><strong>Why is Johnson slower on the small map?</strong> Fixed costs: Bellman–Ford pass, reweighting, heap operations. At 0.06–0.14 ms this is timer noise, not a real gap.</li>
-          <li><strong>What if a road time is negative?</strong> The app does not allow it. Effective times are rounded and at least 1, so no negative cycle exists. Johnson can handle negative roads in general, but Floyd–Warshall needs no negative cycles.</li>
-          <li><strong>Why 76 checks for Johnson?</strong> 38 directed roads are scanned once in the Bellman–Ford round and once more across the 11 Dijkstra settles.</li>
-          <li><strong>Why does BFS not agree with Floyd–Warshall?</strong> They answer different questions: BFS counts roads, Floyd–Warshall sums minutes. The cross-check is Floyd–Warshall vs Johnson.</li>
-          <li><strong>Can I use it for another campus?</strong> Yes. Edit the map in the app: add, move, rename or delete places and roads, then set the scenario.</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-  <div class="slide-foot"><span>Campus Compass · DAA Course Project</span><span>21 / 21</span></div>
+  <div class="slide-foot"><span>Campus Compass · Muhammad Awais Abdullah</span><span>19 / 19</span></div>
 </section>
 
 </body>
