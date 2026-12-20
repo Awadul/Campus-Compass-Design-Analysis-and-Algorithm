@@ -27,6 +27,18 @@ For a quick command-line check of the same algorithms:
 python main.py
 ```
 
+## Deploy to Vercel
+
+The web app is a static site with three files: `index.html`, `app.js` and `styles.css`. It needs no build step, no server code and no environment variables.
+
+1. Import this repository at vercel.com (**Add New → Project**).
+2. Keep the framework as **Other**. Leave the build command and output directory empty.
+3. Click **Deploy**. Vercel serves `index.html` at the site root.
+
+`vercel.json` sets the framework to Other. `.vercelignore` keeps the report, slides, zip, demo script and config files out of the upload, so only the three web files are deployed.
+
+With the Vercel CLI: `vercel` for a preview link and `vercel --prod` for production.
+
 ## Files
 
 | File | Purpose |
