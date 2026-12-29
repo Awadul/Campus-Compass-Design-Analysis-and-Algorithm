@@ -77,6 +77,19 @@
           <button class="swap-btn" id="swapBtn" type="button" aria-label="Swap start and destination" title="Swap start and destination">⇅</button>
         </div>
 
+        <div class="check-head">
+          <label for="checkSelect">Checkpoints on the way</label>
+          <span>
+            <button class="link-btn" id="checkHostels" type="button">All hostels</button>
+            <button class="link-btn" id="checkClear" type="button" hidden>Clear</button>
+          </span>
+        </div>
+        <div class="check-add">
+          <select id="checkSelect"></select>
+          <button class="btn" id="checkAdd" type="button">Add</button>
+        </div>
+        <div class="check-list" id="checkList" aria-live="polite"></div>
+
         <div class="mode-label" id="modeLabel">Optimise for</div>
         <div class="mode-switch" role="group" aria-labelledby="modeLabel">
           <button class="mode-btn is-active" data-mode="fastest" type="button" aria-pressed="true">Fastest time</button>

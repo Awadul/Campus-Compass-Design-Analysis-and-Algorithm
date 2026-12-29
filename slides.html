@@ -299,7 +299,7 @@
 <p>The Medical Center is on the east side. Many hostels are in the west.</p>
 </div><div><img class="shot" src="slide-images/emergency.png" alt="NUST map with the Medical Center and ASAB marked as stations"><p class="cap" style="margin-top:8px">S marks the two stations. Map data © OpenStreetMap contributors.</p></div></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>2 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>2 / 14</span></div>
 </section>
 
 <!-- 3. The real NUST road network as a graph -->
@@ -319,14 +319,14 @@
 <tr><td>Time of day</td><td>All roads × 0.8–1.5</td><td>Time only*</td></tr></tbody></table></div>
 <p class="cap" style="margin-top:14px">* Scaling every road equally keeps the same shortest path, apart from rounding. Conditions are what-if settings, not measured traffic.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>3 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>3 / 14</span></div>
 </section>
 
-<!-- 4. Solve all pairs once, then answer both questions -->
+<!-- 4. Solve all pairs once, then answer the questions -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Approach</p>
-    <h2>Solve all pairs once, then answer both questions</h2>
+    <h2>Solve all pairs once, then answer the questions</h2>
   </div>
   <div class="slide-body">
 <div class="pipeline">
@@ -338,9 +338,10 @@
 <tr><td><strong>Floyd–Warshall</strong></td><td>Dynamic programming</td><td>All-pairs travel times</td></tr>
 <tr><td><strong>Johnson</strong></td><td>Bellman–Ford + greedy Dijkstra</td><td>Independent check; faster on large sparse maps</td></tr>
 <tr><td><strong>Farthest-first</strong></td><td>Greedy approximation</td><td>Station placement on large maps</td></tr>
+<tr><td><strong>Held–Karp</strong></td><td>Dynamic programming</td><td>Best order for several stops</td></tr>
 <tr><td><strong>BFS</strong></td><td>Level-by-level search</td><td>Route with the fewest stops</td></tr></tbody></table>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>4 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>4 / 14</span></div>
 </section>
 
 <!-- 5. Floyd–Warshall: allow one more place each round -->
@@ -356,7 +357,7 @@
 <p><strong>Why <code>k</code> is outermost.</strong> Round <code>k</code> needs every answer from round <code>k − 1</code> to be finished.</p>
 <p><strong>Cost.</strong> Time <code>Θ(V³)</code>, space <code>Θ(V²)</code>. A <code>next</code> table rebuilds each route.</p></div></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>5 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>5 / 14</span></div>
 </section>
 
 <!-- 6. Johnson: make weights safe, then run Dijkstra -->
@@ -373,7 +374,7 @@
 <p><strong>So we tested where it matters.</strong> On the Week 8 lecture graph, with arcs −4 and −5:</p>
 <p><code>h = [0, −1, −5, 0, −4]</code></p><p>Johnson and Floyd–Warshall agree on all 25 pairs.</p></div></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>6 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>6 / 14</span></div>
 </section>
 
 <!-- 7. Placing stations: exact search or greedy -->
@@ -391,7 +392,7 @@
 <div class="rule"></div><p><strong>Greedy is at most twice the best on two-way roads.</strong> If a place were over <code>2r</code> away, then <code>k + 1</code> places would be over <code>2r</code> apart, yet two must share one optimal station within <code>r</code>.</p>
 <p class="key">k-centre is NP-hard when <code>k</code> is part of the input. With 22 places, exact search is instant.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>7 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>7 / 14</span></div>
 </section>
 
 <!-- 8. Add a point; don’t move the Medical Center -->
@@ -410,7 +411,7 @@
 <div class="two"><p><strong>Moving barely helps.</strong> The best single spot, SEECS, takes 2:52. That saves only 18 seconds.</p>
 <p><strong>Adding helps a lot.</strong> A western point cuts the longest drive by 26–41% for any service-road speed from 10 to 40 km/h.</p></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>8 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>8 / 14</span></div>
 </section>
 
 <!-- 9. One closed road doubles the longest drive -->
@@ -427,10 +428,26 @@
 <p>SEECS goes from 1:28 to <strong>3:56</strong>.</p></div>
 <div><img class="shot" src="slide-images/works.png" alt="Detour from the Medical Center to SEECS around the south of campus"><p class="cap" style="margin-top:8px">Map data © OpenStreetMap contributors.</p></div></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>9 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>9 / 14</span></div>
 </section>
 
-<!-- 10. What each step costs -->
+<!-- 10. Many stops: find the best order -->
+<section class="slide">
+  <div class="slide-head">
+    <p class="eyebrow">Algorithm 4</p>
+    <h2>Many stops: find the best order</h2>
+  </div>
+  <div class="slide-body">
+<div class="two pic"><div>
+<div class="big">14:01 <small>min</small></div><p class="cap">Best order for all five hostels and back, during road works</p>
+<div class="big">14:21 <small>min</small></div><p class="cap">Always driving to the nearest hostel next</p>
+<p>This is the <strong>travelling salesman</strong> problem. Held–Karp solves it exactly by reusing smaller sets of stops.</p>
+</div><div><img class="shot" src="slide-images/hostels.png" alt="Numbered route from the Medical Center through all five hostels and back"><p class="cap" style="margin-top:8px">Numbers show the visiting order. Map data © OpenStreetMap contributors.</p></div></div>
+  </div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>10 / 14</span></div>
+</section>
+
+<!-- 11. What each step costs -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Analysis</p>
@@ -442,13 +459,14 @@
 <tr><td>Floyd–Warshall</td><td><code>Θ(V³)</code></td><td><code>Θ(V²)</code></td></tr>
 <tr><td>Johnson, our binary heap</td><td><code>O(VE log V)</code></td><td><code>Θ(V²)</code></td></tr>
 <tr><td>Johnson, Fibonacci heap</td><td><code>O(V² log V + VE)</code></td><td><code>Θ(V²)</code></td></tr>
-<tr><td>Rank critical roads, P places</td><td><code>O(E · P · E log V)</code></td><td><code>Θ(V²)</code></td></tr></tbody></table>
+<tr><td>Rank critical roads, P places</td><td><code>O(E · P · E log V)</code></td><td><code>Θ(V²)</code></td></tr>
+<tr><td>Best order for k stops</td><td><code>O(2ᵏ · k²)</code></td><td><code>O(2ᵏ · k)</code></td></tr></tbody></table>
 <p class="key"><strong>NUST is sparse</strong> (V = 163, E = 230). Testing every closure with Floyd–Warshall would take about 1 billion steps. Since times are positive, Dijkstra from the 22 places is enough, and the app finishes in about half a second.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>10 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>11 / 14</span></div>
 </section>
 
-<!-- 11. Johnson overtakes Floyd–Warshall by 200 places -->
+<!-- 12. Johnson overtakes Floyd–Warshall by 200 places -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Evidence</p>
@@ -464,10 +482,10 @@
 <p style="margin-top:24px"><strong>Both agree on every pair</strong> at every size, up to 160,000 pairs.</p>
 <p class="cap">Generated maps with two roads per place. Median of 4 runs in one browser. Other machines give different times, and the crossover can move.</p></div></div>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>11 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>12 / 14</span></div>
 </section>
 
-<!-- 12. A small change with a clear benefit -->
+<!-- 13. A small change with a clear benefit -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Conclusion</p>
@@ -480,10 +498,10 @@
 <div><p class="lead"><strong>What we have not measured</strong></p><ul><li>Actual ambulance speeds and dispatch time</li><li>Real traffic, or how many people are at each place</li><li>Whether OpenStreetMap has every road and gate rule</li></ul></div></div>
 <p class="key">Next step: time a few real drives and check them against the model. Live demo: open <code>index.html</code>, then <strong>Emergency</strong>.</p>
   </div>
-  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>12 / 13</span></div>
+  <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>13 / 14</span></div>
 </section>
 
-<!-- 13. Closing -->
+<!-- 14. Closing -->
 <section class="slide closing">
   <h1>Thank you</h1>
 </section>

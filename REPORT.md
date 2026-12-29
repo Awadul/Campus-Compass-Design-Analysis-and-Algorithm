@@ -150,7 +150,30 @@ The **Emergency** tab works on the Floyd–Warshall table for the current condit
 
 Exact search runs on maps of up to 60 places, and critical roads also need at most 400 roads. Larger maps use greedy only. A second exact search keeps today's station and finds the best places to add.
 
-### 2.7 Scenario, time and direction handling
+### 2.7 Checkpoints: best order for several stops
+
+A trip can have up to 10 checkpoints, for example every hostel. Each must be visited once between a fixed start and a fixed end, which may be the same place. The app chooses the order. This is the travelling salesman problem with fixed ends, which is NP-hard.
+
+1. Floyd–Warshall gives the travel time between every pair of points. (In *Fewest road segments* mode, BFS from each point gives the segment counts.)
+2. **Held–Karp** fills `best[S][j]`: the least time to leave the start, visit every checkpoint in the set `S`, and finish at `j`.
+   - `best[{j}][j] = cost(start, j)`
+   - `best[S][j] = min over i in S \ {j} of best[S \ {j}][i] + cost(i, j)`
+3. The answer is the least `best[all][j] + cost(j, end)`. Stored predecessors give the order.
+
+The app also shows two simpler orders for comparison: always driving to the nearest remaining checkpoint, and the order in which the user added them.
+
+Results for a round from the NUST Medical Center through all five hostels and back:
+
+| Condition | Best order | Nearest first | Order added |
+|---|---|---|---|
+| Normal | 9:08 | 9:08 | 9:50 |
+| Rush hour | 12:57 | 12:57 | 14:13 |
+| Heavy rain | 12:48 | 12:48 | 13:46 |
+| Road works | 14:01 | 14:21 | 14:01 |
+
+Two orders tie at 9:08, because Razi and Ghazali Hostels can be swapped at no cost. The app and `main.py` may show either one. The nearest-first rule often works, but it has no guarantee: during road works it is 20 seconds worse. In 48 random tests on the NUST map (1 to 5 checkpoints, all four conditions, both modes), Held–Karp matched a check of every possible order. Nearest-first was worse in 13 of the 24 *Fastest time* tests, by up to 21%.
+
+### 2.8 Scenario, time and direction handling
 
 `effectiveCost(road, scenario, hour)` returns `null` for a closed road, else `round(base × scenario factor × traffic factor)` with a minimum of 1.
 The scenario factor is `×1.8` for marked roads in Rush hour and `×1.4` for all open roads in Heavy rain.
@@ -195,7 +218,13 @@ BFS, Floyd–Warshall, Johnson and the step trace all read this same arc list, s
 
 This holds when all roads are two-way, so that times are symmetric and obey the triangle inequality. Let `r` be the best possible worst time with `k` stations. Suppose greedy leaves some place more than `2r` from all its stations. Greedy always added the farthest place, so its `k` stations and this place are `k + 1` places that are pairwise more than `2r` apart. Two of them must share one optimal station, and each is within `r` of it, so they are at most `2r` apart. This is a contradiction. With one-way roads the guarantee does not apply, and the app says so.
 
-### 3.5 Scenario, time and direction keep the graph consistent
+### 3.5 Held–Karp returns the best order
+
+By induction on the size of `S`. For one checkpoint, the only choice is to drive straight there. For a larger set, let `i` be the checkpoint visited just before `j` in a best route. The part up to `i` visits exactly `S \ {j}`. It must itself be best, since a cheaper version could replace it and improve the whole route. The recurrence tries every possible `i`, so it finds the minimum.
+
+A route may drive past a later checkpoint on the way. This does not affect the result, because the costs are already shortest times between points.
+
+### 3.6 Scenario, time and direction keep the graph consistent
 
 Closed roads are removed before any algorithm runs, so BFS cannot use them, Floyd–Warshall starts them at infinity, and Johnson never reweights them. Time of day changes every open road's cost through the same `effectiveCost` call, and a one-way flag removes the reverse arc for every algorithm. All three therefore solve the same directed, open-road graph. The planner compares the current route with the Normal route at 10:00 to say whether conditions or the hour changed the best path.
 
@@ -212,6 +241,7 @@ Let `V = |places|`, `E = |open roads|`. A road gives one arc when one-way and tw
 | Johnson | all pairs | one run gives all pairs | Bellman–Ford `O(V·E)` + reweight `O(E)` + `V` × Dijkstra `O((V + E) log V)` with a binary heap = `O(V·E log V)` on a connected map. A Fibonacci heap would give `O(V² log V + V·E)` | `O(V²)` for `dist`, `O(V + E)` extra |
 | Exact stations | – | after all pairs | `O(C(V, k) · V · k)` | `O(k)` |
 | Greedy stations | – | after all pairs | `O(V · k)` with stored nearest times; the app recomputes them, `O(V · k²)`, with `k ≤ 3` | `O(V)` |
+| Checkpoint order | – | Held–Karp, `k` checkpoints | `O(2^k · k²)` after all pairs | `O(2^k · k)` |
 | Critical roads | – | Dijkstra from `P` places, per road | `O(E · P · E log V)`; Floyd–Warshall each time would be `O(E · V³)` | `O(V + E + P²)` |
 
 Choosing the best `k` stations is NP-hard when `k` is part of the input.
@@ -338,18 +368,20 @@ Controls for the newer features:
 - **Time of day** slider (planner panel): 00:00 to 23:00. 10:00 is neutral (traffic ×1.0); 08:00–09:00 and 16:00–17:00 are the busiest (×1.5).
 - **Edit map → road → One-way road**: limits traffic to the direction shown in the road title (A → B). Roads also have rush-hour and road-works flags.
 - **Big sample** (top bar): loads the 36-place sample campus.
-- **Save map / Load map** (top bar): downloads the current map as JSON and loads it back. A map file stores places, roads, scenario, hour and trip ends.
+- **Checkpoints on the way** (Route planner): pick a place and press **Add**, click places on the map, or press **All hostels**. The app numbers the stops in the best order. Click a checkpoint again to remove it.
+- **Save map / Load map** (top bar): downloads the current map as JSON and loads it back. A map file stores places, roads, scenario, hour, trip ends and checkpoints.
 
 ### Command-line demo (`main.py`)
 
-`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints six results:
+`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints seven results:
 
 1. the fastest route and its time (Floyd–Warshall),
 2. the fewest-stops route and the real minutes of that path (BFS),
 3. the Floyd–Warshall vs Johnson check on every place pair,
 4. the same check on the lecture graph with negative weights,
 5. the best ambulance stations and the most critical roads on the small map,
-6. the NUST results under all four conditions.
+6. the NUST results under all four conditions,
+7. the best order to visit every NUST hostel, checked against all 120 orders.
 
 Run it from the project folder:
 
@@ -400,6 +432,11 @@ NUST H-12, real roads (worst driving time, min:sec):
   Heavy rain             4:26     3:05   ASAB (3:05)
   Road works             6:08     2:13   ASAB (2:13)
   22 places, 141 junctions. Floyd-Warshall and Johnson agree: yes
+
+NUST hostel round, from the Medical Center and back:
+  Best order: Zainab Hostel -> Rumi Hostels -> Fatima Hostels -> Ghazali Hostels -> Razi Hostels
+  Held-Karp 9:08, nearest first 9:08, list order 9:50
+  Checking all 120 orders gives 9:08: same
 ```
 
 The demo solves one fixed trip on the default map (two-way roads, Normal, 10:00). The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.

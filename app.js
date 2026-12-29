@@ -75,6 +75,7 @@ function demoState() {
     pendingRoadFrom: null,   // first place picked in "Add road"
     fromId: 'p1',
     toId: 'p5',
+    checkpoints: [],      // place ids to visit on the way, in the order added
     mode: 'fastest',         // 'fastest' | 'stops'
     route: null,
     lab: null,
@@ -151,6 +152,11 @@ const els = {
   toSelect: document.getElementById('toSelect'),
   swapBtn: document.getElementById('swapBtn'),
   modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
+  checkSelect: document.getElementById('checkSelect'),
+  checkAdd: document.getElementById('checkAdd'),
+  checkHostels: document.getElementById('checkHostels'),
+  checkClear: document.getElementById('checkClear'),
+  checkList: document.getElementById('checkList'),
   resultMount: document.getElementById('resultMount'),
   labStats: document.getElementById('labStats'),
   labVerify: document.getElementById('labVerify'),
@@ -472,6 +478,15 @@ function solvePath(mode, scenario, source, target, time = state.time) {
     distTotal = dist[source][target];
   }
 
+  const details = pathDetails(pathIdx, edges);
+  if (!details) return { reachable: false };
+  // The total from Floyd–Warshall must match the sum along the path.
+  if (mode === 'fastest') details.totalTime = distTotal;
+  return { reachable: true, ...details, ms, algo, complexity };
+}
+
+/* Turn a list of map indices into road ids and running times. */
+function pathDetails(pathIdx, edges) {
   // Map each direction of travel to its cheapest open road.
   const edgeMap = new Map();
   const offer = (key, e) => {
@@ -490,28 +505,142 @@ function solvePath(mode, scenario, source, target, time = state.time) {
     const a = pathIdx[i];
     const b = pathIdx[i + 1];
     const e = edgeMap.get(`${a}-${b}`);
-    if (!e) return { reachable: false };
+    if (!e) return null;
     edgeIds.push(e.roadId);
     running += e.cost;
     cumTimes.push(running);
   }
 
-  if (mode === 'fastest') {
-    // distTotal from Floyd–Warshall must match the sum along the path.
-    running = distTotal;
-    cumTimes[cumTimes.length - 1] = running;
-  }
-
   return {
-    reachable: true,
     pathIdx,
     pathIds: pathIdx.map((i) => state.places[i].id),
     edgeIds,
     totalTime: running,
     cumTimes,
+  };
+}
+
+/* ---------------- Checkpoints: best visiting order ----------------
+   Visit every checkpoint once between a fixed start and a fixed end. This is
+   the travelling salesman problem with fixed ends, which is NP-hard.
+   Held–Karp (dynamic programming over subsets) is exact:
+     best[S][j] = cheapest way to leave the start, visit the set S, end at j
+     best[S][j] = min over i in S \ {j} of best[S \ {j}][i] + cost(i, j)
+   Time O(2^k * k^2), space O(2^k * k) for k checkpoints.                  */
+
+const MAX_CHECKPOINTS = 10;
+
+/* cost is a (k + 2) x (k + 2) table: 0 = start, 1..k = checkpoints, k + 1 = end. */
+function heldKarp(cost) {
+  const k = cost.length - 2;
+  const end = k + 1;
+  const full = (1 << k) - 1;
+  const best = Array.from({ length: 1 << k }, () => new Array(k).fill(Infinity));
+  const from = Array.from({ length: 1 << k }, () => new Array(k).fill(-1));
+  for (let j = 0; j < k; j++) best[1 << j][j] = cost[0][j + 1];
+  for (let set = 1; set <= full; set++) {
+    for (let j = 0; j < k; j++) {
+      if (!(set & (1 << j)) || best[set][j] === Infinity) continue;
+      for (let next = 0; next < k; next++) {
+        if (set & (1 << next)) continue;
+        const bigger = set | (1 << next);
+        const through = best[set][j] + cost[j + 1][next + 1];
+        if (through < best[bigger][next]) {
+          best[bigger][next] = through;
+          from[bigger][next] = j;
+        }
+      }
+    }
+  }
+  let last = -1;
+  let total = Infinity;
+  for (let j = 0; j < k; j++) {
+    const t = best[full][j] + cost[j + 1][end];
+    if (t < total) { total = t; last = j; }
+  }
+  if (last < 0) return null;
+  const order = [];
+  let set = full;
+  while (last >= 0) {
+    order.push(last + 1);
+    const before = from[set][last];
+    set ^= 1 << last;
+    last = before;
+  }
+  return { order: order.reverse(), total };
+}
+
+/* Greedy comparison: always drive to the nearest unvisited checkpoint. */
+function nearestFirst(cost) {
+  const left = new Set(Array.from({ length: cost.length - 2 }, (_, i) => i + 1));
+  const order = [];
+  let cur = 0;
+  while (left.size) {
+    let pick = -1;
+    for (const i of left) if (pick < 0 || cost[cur][i] < cost[cur][pick]) pick = i;
+    order.push(pick);
+    left.delete(pick);
+    cur = pick;
+  }
+  return order;
+}
+
+/* Best route from source to target through every stop. */
+function solveTour(mode, scenario, source, target, stops, time = state.time) {
+  const n = state.places.length;
+  const edges = activeEdges(scenario, time);
+  const points = [source, ...stops, target];
+  const t0 = performance.now();
+  let leg;
+  let cost;
+  if (mode === 'stops') {
+    const trees = points.map((p) => bfsPrev(n, edges, p));
+    leg = (a, b) => {
+      if (trees[a][points[b]] === -1) return null;
+      const path = [points[b]];
+      while (path[path.length - 1] !== points[a]) path.push(trees[a][path[path.length - 1]]);
+      return path.reverse();
+    };
+    cost = points.map((_, a) => points.map((__, b) => { const p = leg(a, b); return p ? p.length - 1 : Infinity; }));
+  } else {
+    const { dist, next } = floydWarshall(n, edges);
+    leg = (a, b) => floydPath(next, points[a], points[b], n);
+    cost = points.map((p) => points.map((q) => dist[p][q]));
+  }
+  const result = heldKarp(cost);
+  const ms = performance.now() - t0;
+  if (!result) return { reachable: false };
+
+  const build = (order) => {
+    const visits = [0, ...order, points.length - 1];
+    const path = [source];
+    const at = [0];
+    for (let i = 1; i < visits.length; i++) {
+      path.push(...leg(visits[i - 1], visits[i]).slice(1));
+      at.push(path.length - 1);
+    }
+    return { ...pathDetails(path, edges), at };
+  };
+  const added = stops.map((_, i) => i + 1);
+  const best = build(result.order);
+  // With closed or one-way roads another order may be impossible.
+  const timeOf = (order) => {
+    const visits = [0, ...order, points.length - 1];
+    for (let i = 1; i < visits.length; i++) if (cost[visits[i - 1]][visits[i]] === Infinity) return Infinity;
+    return build(order).totalTime;
+  };
+  return {
+    reachable: true,
+    ...best,
     ms,
-    algo,
-    complexity,
+    algo: 'Held–Karp',
+    complexity: `${mode === 'stops' ? 'BFS per stop' : 'O(V³)'} + O(2ᵏ·k²), k = ${stops.length}`,
+    tour: {
+      ids: result.order.map((i) => state.places[stops[i - 1]].id),
+      at: best.at,
+      addedTime: timeOf(added),
+      nearestTime: timeOf(nearestFirst(cost)),
+    },
   };
 }
 
@@ -526,12 +655,16 @@ function computeRoute() {
     state.route = { kind: 'empty' };
     return;
   }
-  if (fromIdx === toIdx) {
+  const stopIdx = state.checkpoints.map((id) => state.places.findIndex((p) => p.id === id));
+  const solve = (scenario, time) => (stopIdx.length
+    ? solveTour(state.mode, scenario, fromIdx, toIdx, stopIdx, time)
+    : solvePath(state.mode, scenario, fromIdx, toIdx, time));
+  if (fromIdx === toIdx && !stopIdx.length) {
     state.route = { kind: 'same', placeId: state.fromId };
     return;
   }
 
-  const result = solvePath(state.mode, state.scenario, fromIdx, toIdx);
+  const result = solve(state.scenario, state.time);
   if (!result.reachable) {
     state.route = { kind: 'unreachable', fromId: state.fromId, toId: state.toId };
     return;
@@ -542,7 +675,7 @@ function computeRoute() {
   const tf = timeFactor();
   let changed = false;
   if (state.scenario !== 'normal' || tf !== 1) {
-    const base = solvePath(state.mode, 'normal', fromIdx, toIdx, 10);
+    const base = solve('normal', 10);
     changed = !base.reachable || base.pathIds.join('|') !== result.pathIds.join('|');
   }
 
@@ -577,6 +710,7 @@ function computeRoute() {
     algo: result.algo,
     complexity: result.complexity,
     ms: result.ms,
+    tour: result.tour || null,
     changed,
     why,
   };
@@ -1399,6 +1533,8 @@ function ensureEndpoints() {
     const other = spots.find((p) => p.id !== state.fromId);
     state.toId = other ? other.id : state.fromId;
   }
+  // A checkpoint must exist and differ from both ends.
+  state.checkpoints = state.checkpoints.filter((id) => ids.has(id) && id !== state.fromId && id !== state.toId);
 }
 
 function renderSelects() {
@@ -1418,6 +1554,29 @@ function renderSelects() {
   els.toSelect.innerHTML = options;
   els.fromSelect.value = state.fromId || '';
   els.toSelect.value = state.toId || '';
+}
+
+function renderCheckpoints() {
+  const free = state.places.filter((p) => isPlace(p) && p.id !== state.fromId && p.id !== state.toId
+    && !state.checkpoints.includes(p.id));
+  const isFull = state.checkpoints.length >= MAX_CHECKPOINTS;
+  els.checkSelect.innerHTML = free.map((p) => `<option value="${esc(p.id)}">${esc(displayName(p))}</option>`).join('');
+  els.checkAdd.disabled = isFull || !free.length;
+  els.checkHostels.hidden = isFull || free.filter((p) => /hostel/i.test(p.name)).length < 2;
+  els.checkClear.hidden = !state.checkpoints.length;
+  els.checkList.innerHTML = state.checkpoints.length
+    ? state.checkpoints.map((id) => {
+        const name = esc(displayName(getPlace(id)));
+        return `<button class="check-chip" type="button" data-check-id="${esc(id)}" aria-label="Remove ${name}">${name} <span aria-hidden="true">×</span></button>`;
+      }).join('')
+    : '<span class="check-empty">None yet. Add one here or click a place on the map.</span>';
+}
+
+function toggleCheckpoint(id) {
+  if (id === state.fromId || id === state.toId) return;
+  if (state.checkpoints.includes(id)) state.checkpoints = state.checkpoints.filter((c) => c !== id);
+  else if (state.checkpoints.length < MAX_CHECKPOINTS) state.checkpoints.push(id);
+  refresh();
 }
 
 function renderScenario() {
@@ -1505,9 +1664,16 @@ function renderRouteBoard() {
   }
 
   // On a map with junctions, list the places passed and each street used.
-  const rows = [];
+  let rows = [];
   let street = null;
-  r.path.forEach((id, i) => {
+  if (r.tour) {
+    // A trip with checkpoints lists only the visits, in the best order.
+    const names = [state.fromId, ...r.tour.ids, state.toId].map((id) => displayName(getPlace(id)));
+    rows = names.map((name, v) => ({
+      i: r.tour.at[v],
+      label: v > 0 && v < names.length - 1 ? `${v}. ${name}` : name,
+    }));
+  } else r.path.forEach((id, i) => {
     const p = getPlace(id);
     if (i > 0 && (!isPlace(p) || !isPlace(getPlace(r.path[i - 1])))) {
       const name = getRoad(r.edgeIds[i - 1]).name || 'Campus road';
@@ -1532,6 +1698,12 @@ function renderRouteBoard() {
     </li>`;
   }).join('');
 
+  let compare = '';
+  if (r.tour && r.tour.ids.length > 1 && state.mode === 'fastest') {
+    const item = (label, t) => `<span>${label} <b>${Number.isFinite(t) ? formatTime(t, false) : 'no route'}</b></span>`;
+    compare = `<p class="tour-compare">${item('Best order', r.totalTime)}${item('Nearest first', r.tour.nearestTime)}${item('Order added', r.tour.addedTime)}</p>`;
+  }
+
   const why = r.why ? `<p class="result-why">${esc(r.why)}</p>` : '';
 
   mount.innerHTML = `<div class="result-board">
@@ -1542,6 +1714,7 @@ function renderRouteBoard() {
         <span class="chip chip-quiet">${hasJunctions ? segments + ' segments' : r.stops + ' stops'}</span>
       </div>
     </div>
+    ${compare}
     <ol class="route-list">${stops}</ol>
     ${why}
     <p class="result-foot">${esc(r.complexity)} · computed in ${formatMs(r.ms)} ms</p>
@@ -1722,6 +1895,10 @@ function renderMap() {
       fill = '#E1542B';
       letter = 'B';
       radius = 13;
+    } else if (route && route.tour && route.tour.ids.includes(place.id)) {
+      fill = '#7A4B12';
+      letter = String(route.tour.ids.indexOf(place.id) + 1);
+      radius = 12;
     } else if (stations.has(place.id)) {
       fill = '#176B87';
       letter = 'S';
@@ -1898,6 +2075,7 @@ function refresh(opts = {}) {
   renderMapStat();
   renderTime();
   renderModeButtons();
+  renderCheckpoints();
   renderToolbar();
   renderMap();
   renderRouteBoard();
@@ -2005,6 +2183,7 @@ function saveMap() {
     time: state.time,
     fromId: state.fromId,
     toId: state.toId,
+    checkpoints: state.checkpoints,
     places: state.places,
     roads: state.roads,
   };
@@ -2088,6 +2267,9 @@ function parseMapData(obj) {
   const toId = typeof obj.toId === 'string' && ids.has(obj.toId) ? obj.toId : null;
   return {
     places, roads, scenario, time, fromId, toId,
+    checkpoints: Array.isArray(obj.checkpoints)
+      ? [...new Set(obj.checkpoints)].filter((id) => places.some((p) => p.id === id && isPlace(p))).slice(0, MAX_CHECKPOINTS)
+      : [],
     title: typeof obj.title === 'string' ? obj.title.slice(0, 60) : 'Loaded map',
     unit: obj.unit === 's' ? 's' : 'min',
     backdrop: ['demo', 'nust'].includes(obj.backdrop) ? obj.backdrop : 'none',
@@ -2105,6 +2287,7 @@ function applyLoadedMap(data) {
   state.time = data.time;
   state.fromId = data.fromId;
   state.toId = data.toId;
+  state.checkpoints = data.checkpoints;
   state.selected = null;
   state.pendingRoadFrom = null;
   state.editMode = false;
@@ -2244,7 +2427,13 @@ els.svg.addEventListener('pointerup', endDrag);
 els.svg.addEventListener('pointercancel', endDrag);
 
 els.svg.addEventListener('click', (evt) => {
-  if (!state.editMode) return;
+  if (!state.editMode) {
+    // In the planner, clicking a place adds or removes a checkpoint.
+    const hit = state.tab === 'planner' && evt.target.closest('[data-node-id]');
+    const place = hit && getPlace(hit.dataset.nodeId);
+    if (place && isPlace(place)) toggleCheckpoint(place.id);
+    return;
+  }
   if (state.suppressClick) {
     state.suppressClick = false;
     return;
@@ -2409,6 +2598,29 @@ els.fromSelect.addEventListener('change', () => {
 els.toSelect.addEventListener('change', () => {
   state.toId = els.toSelect.value || null;
   refresh();
+});
+
+els.checkAdd.addEventListener('click', () => {
+  if (els.checkSelect.value) toggleCheckpoint(els.checkSelect.value);
+});
+
+els.checkHostels.addEventListener('click', () => {
+  for (const p of state.places) {
+    if (state.checkpoints.length >= MAX_CHECKPOINTS) break;
+    if (!isPlace(p) || !/hostel/i.test(p.name) || p.id === state.fromId || p.id === state.toId) continue;
+    if (!state.checkpoints.includes(p.id)) state.checkpoints.push(p.id);
+  }
+  refresh();
+});
+
+els.checkClear.addEventListener('click', () => {
+  state.checkpoints = [];
+  refresh();
+});
+
+els.checkList.addEventListener('click', (evt) => {
+  const chip = evt.target.closest('[data-check-id]');
+  if (chip) toggleCheckpoint(chip.dataset.checkId);
 });
 
 els.swapBtn.addEventListener('click', () => {

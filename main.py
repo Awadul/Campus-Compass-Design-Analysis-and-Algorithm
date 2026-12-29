@@ -10,7 +10,8 @@ in the Normal scenario and prints:
   3. the Floyd-Warshall vs Johnson agreement on every pair of places,
   4. the same check on the Week 8 lecture graph, which has negative weights,
   5. the emergency plan on the small demo map,
-  6. the emergency plan on the real NUST H-12 map (nust-map.js).
+  6. the emergency plan on the real NUST H-12 map (nust-map.js),
+  7. the best order to visit every NUST hostel (Held-Karp).
 
 The data and rules match the web app (index.html, app.js).
 Python 3 standard library only. Run: python main.py
@@ -19,7 +20,7 @@ Python 3 standard library only. Run: python main.py
 import heapq
 import json
 import math
-from itertools import combinations
+from itertools import combinations, permutations
 from pathlib import Path
 
 # (id, name) - same 11 places as DEFAULT_PLACES in app.js.
@@ -273,6 +274,36 @@ def nust_plan(scenario):
     return names, dist, n, full == check
 
 
+def held_karp(dist, start, stops, end):
+    """Best order to visit all stops between fixed ends. Time O(2^k * k^2)."""
+    k = len(stops)
+    best = {(1 << j, j): (dist[start][s], (s,)) for j, s in enumerate(stops)}
+    for size in range(2, k + 1):
+        for group in combinations(range(k), size):
+            mask = sum(1 << j for j in group)
+            for j in group:
+                best[mask, j] = min(
+                    (best[mask ^ (1 << j), i][0] + dist[stops[i]][stops[j]],
+                     best[mask ^ (1 << j), i][1] + (stops[j],))
+                    for i in group if i != j)
+    full = (1 << k) - 1
+    return min((best[full, j][0] + dist[stops[j]][end], best[full, j][1]) for j in range(k))
+
+
+def tour_time(dist, start, order, end):
+    points = (start, *order, end)
+    return sum(dist[a][b] for a, b in zip(points, points[1:]))
+
+
+def nearest_first(dist, start, stops):
+    left, order, cur = list(stops), [], start
+    while left:
+        cur = min(left, key=lambda s: dist[cur][s])
+        left.remove(cur)
+        order.append(cur)
+    return order
+
+
 def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
@@ -405,6 +436,21 @@ def main():
         print(f"  {SCENARIO_NAMES[scenario]:<12}{clock(coverage(dist, (med,))[0]):>15}"
               f"{clock(coverage(dist, (med, asab))[0]):>9}   {names[add]} ({clock(coverage(dist, (med, add))[0])})")
     print(f"  {len(names)} places, {n - len(names)} junctions. Floyd-Warshall and Johnson agree: {'yes' if same else 'NO'}")
+    print()
+
+    # 7. Checkpoints: visit every hostel and come back.
+    names, dist, _, _ = nust_plan("normal")
+    med = names.index("NUST Medical Center")
+    hostels = [i for i, label in enumerate(names) if "Hostel" in label]
+    total, order = held_karp(dist, med, hostels, med)
+    brute = min(tour_time(dist, med, p, med) for p in permutations(hostels))
+    greedy = tour_time(dist, med, nearest_first(dist, med, hostels), med)
+    print("NUST hostel round, from the Medical Center and back:")
+    print(f"  Best order: {' -> '.join(names[i] for i in order)}")
+    print(f"  Held-Karp {clock(total)}, nearest first {clock(greedy)}, "
+          f"list order {clock(tour_time(dist, med, hostels, med))}")
+    print(f"  Checking all {math.factorial(len(hostels))} orders gives {clock(brute)}: "
+          f"{'same' if brute == total else 'DIFFERENT'}")
 
 
 if __name__ == "__main__":

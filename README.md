@@ -7,6 +7,7 @@ Campus Compass finds where ambulances should wait at **NUST H-12** and which roa
 - Shows a campus map of places and roads, and lets the user move, add, rename and delete them. A road can be marked one-way.
 - **Emergency planner:** finds the best 1 to 3 ambulance stations (exact and greedy) and ranks the most critical roads.
 - Plans a trip by **Fastest time** (Floyd–Warshall) or **Fewest stops** (BFS).
+- **Checkpoints:** add up to 10 stops, such as every hostel, and it finds the best visiting order (Held–Karp).
 - Handles changing conditions: Rush hour, Heavy rain, Road works and the **time of day** (traffic ×0.8 to ×1.5). The route updates at once.
 - Saves and loads maps as JSON files, and includes an 11-place small demo and a 36-place sample campus.
 - Runs an **Algorithms lab** with live timings, an all-pairs table, a step-by-step trace, and a scaling test on generated maps of 25 to 400 places.
@@ -52,7 +53,7 @@ With the Vercel CLI: `vercel` for a preview link and `vercel --prod` for product
 | `main.py` | Command-line demo: routes, algorithm checks (including negative weights) and the emergency plan |
 | `slides.html` | Source of the presentation slides (16:9 pages, prints to PDF) |
 | `slide-images/` | App screenshots used in the slides |
-| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: problem, algorithms, results and analysis (13 pages) |
+| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: problem, algorithms, results and analysis (14 pages) |
 
 ## Report in short
 
