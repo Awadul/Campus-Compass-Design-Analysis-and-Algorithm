@@ -179,6 +179,11 @@ const els = {
   timeValue: document.getElementById('timeValue'),
   editToolbar: document.getElementById('editToolbar'),
   toolBtns: Array.from(document.querySelectorAll('.tool-btn')),
+  pinTray: document.getElementById('pinTray'),
+  zoomIn: document.getElementById('zoomIn'),
+  zoomOut: document.getElementById('zoomOut'),
+  zoomFit: document.getElementById('zoomFit'),
+  undoBtn: document.getElementById('undoBtn'),
   toolHint: document.getElementById('toolHint'),
   inspector: document.getElementById('inspector'),
 };
@@ -1866,6 +1871,8 @@ function renderMap() {
     </g>`;
   }
 
+  // Markers grow more slowly than the map, so zooming in separates them.
+  const markerScale = Math.pow(view.zoom, -0.6).toFixed(3);
   let nodes = '';
   if (detailed) {
     for (const p of state.places) {
@@ -1916,7 +1923,7 @@ function renderMap() {
     const tagW = nodeLabelWidth(name);
     const tagClass = 'node' + (isSelected ? ' is-selected' : '') + (isPending ? ' is-pending' : '') + (onRoute ? ' is-route' : '');
 
-    nodes += `<g class="${tagClass}" data-node-id="${place.id}" transform="translate(${place.x.toFixed(1)} ${place.y.toFixed(1)})">
+    nodes += `<g class="${tagClass}" data-node-id="${place.id}" transform="translate(${place.x.toFixed(1)} ${place.y.toFixed(1)}) scale(${markerScale})">
       ${halo}
       <circle class="node-dot" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="3" />
       ${letterEl}
@@ -1956,13 +1963,14 @@ function toolHintText() {
     case 'delete':
       return 'Click a place or road to remove it.';
     default:
-      return 'Drag a place to move it. Click a place or road to edit its details.';
+      return 'Drag a place to move it. Click a place or road to edit it. Moving a place keeps its road times.';
   }
 }
 
 function renderToolbar() {
   els.editToolbar.hidden = !state.editMode;
-  els.editToggle.textContent = state.editMode ? 'Done editing' : 'Edit map';
+  els.pinTray.hidden = state.editMode || state.tab !== 'planner';
+  els.editToggle.textContent = state.editMode ? 'Done' : 'Edit map';
   els.editToggle.classList.toggle('is-on', state.editMode);
   els.editToggle.setAttribute('aria-pressed', String(state.editMode));
   els.mapFrame.classList.toggle('is-editing', state.editMode);
@@ -2067,6 +2075,7 @@ function renderInspector() {
 function refresh(opts = {}) {
   if (opts.selects) renderSelects();
   ensureEndpoints();
+  trackHistory();
   computeRoute();
   // The lab and the planner solve all pairs many times, so run them only when shown.
   if (state.tab === 'lab') computeLab();
@@ -2108,7 +2117,7 @@ function setTool(tool) {
 
 function addPlaceAt(x, y) {
   const id = 'p' + state.uidPlace++;
-  const label = 'New place ' + (state.places.length + 1);
+  const label = 'New place ' + (placeIndices().length + 1);
   state.places.push({
     id,
     name: label,
@@ -2277,6 +2286,7 @@ function parseMapData(obj) {
 }
 
 function applyLoadedMap(data) {
+  clearHistory();
   state.places = data.places;
   state.roads = data.roads;
   state.title = data.title;
@@ -2382,60 +2392,272 @@ function toSvgPoint(evt) {
 
 let drag = null;
 
-els.svg.addEventListener('pointerdown', (evt) => {
-  if (!state.editMode || state.tool !== 'move') return;
-  const nodeEl = evt.target.closest('[data-node-id]');
-  if (!nodeEl) return;
-  const id = nodeEl.dataset.nodeId;
-  const place = getPlace(id);
-  if (!place) return;
-  const p = toSvgPoint(evt);
-  drag = { id, dx: place.x - p.x, dy: place.y - p.y, moved: false };
-  state.selected = { type: 'place', id };
-  refresh({ inspector: true });
+function capture(evt) {
   try { els.svg.setPointerCapture(evt.pointerId); } catch (_) { /* ignore */ }
+}
+
+/* The browser sends a click after a drag ends. Ignore that one click. */
+function skipNextClick() {
+  state.suppressClick = true;
+  setTimeout(() => { state.suppressClick = false; }, 0);
+}
+
+/* ---- Zoom and pan: the visible part of the 1000 x 700 map ---- */
+
+const MAX_ZOOM = 6;
+let view = { x: 0, y: 0, zoom: 1 };
+
+function setView(x, y, zoom) {
+  const z = clamp(zoom, 1, MAX_ZOOM);
+  const w = 1000 / z;
+  const h = 700 / z;
+  const zoomed = z !== view.zoom;
+  view = { x: clamp(x, 0, 1000 - w), y: clamp(y, 0, 700 - h), zoom: z };
+  els.svg.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
+  els.mapFrame.classList.toggle('is-zoomed', z > 1);
+  els.zoomIn.disabled = z >= MAX_ZOOM;
+  els.zoomOut.disabled = z <= 1;
+  els.zoomFit.disabled = z <= 1;
+  if (zoomed) renderMap();
+}
+
+/* Zoom while keeping one map point in the same spot on screen. */
+function zoomBy(factor, px = view.x + 500 / view.zoom, py = view.y + 350 / view.zoom) {
+  const z = clamp(view.zoom * factor, 1, MAX_ZOOM);
+  const k = view.zoom / z;
+  setView(px - (px - view.x) * k, py - (py - view.y) * k, z);
+}
+
+els.svg.addEventListener('wheel', (evt) => {
+  // Trackpads send many small steps, a mouse wheel sends a few large ones.
+  const step = clamp(evt.deltaY * (evt.deltaMode === 1 ? 33 : 1), -150, 150);
+  if (!step) return;
+  const factor = Math.exp(-step * 0.002);
+  // At the limits, let the page scroll as usual.
+  if ((factor > 1 && view.zoom >= MAX_ZOOM) || (factor < 1 && view.zoom <= 1)) return;
+  evt.preventDefault();
+  const p = toSvgPoint(evt);
+  zoomBy(factor, p.x, p.y);
+}, { passive: false });
+
+els.zoomIn.addEventListener('click', () => zoomBy(1.5));
+els.zoomOut.addEventListener('click', () => zoomBy(1 / 1.5));
+els.zoomFit.addEventListener('click', () => setView(0, 0, 1));
+
+/* ---- Undo: remembers the map and the trip before each change ---- */
+
+let undoStack = [];
+let lastSnapshot = null;
+
+function trackHistory() {
+  const now = JSON.stringify([state.places, state.roads, state.fromId, state.toId, state.checkpoints]);
+  if (lastSnapshot !== null && now !== lastSnapshot) {
+    undoStack.push(lastSnapshot);
+    if (undoStack.length > 50) undoStack.shift();
+  }
+  lastSnapshot = now;
+  els.undoBtn.disabled = !undoStack.length;
+}
+
+/* A new map starts with an empty history and the full view. */
+function clearHistory() {
+  undoStack = [];
+  lastSnapshot = null;
+  setView(0, 0, 1);
+}
+
+function undo() {
+  if (!undoStack.length || drag) return;
+  lastSnapshot = undoStack.pop();
+  [state.places, state.roads, state.fromId, state.toId, state.checkpoints] = JSON.parse(lastSnapshot);
+  state.selected = null;
+  state.pendingRoadFrom = null;
+  refresh({ selects: true, inspector: true });
+}
+
+els.undoBtn.addEventListener('click', undo);
+document.addEventListener('keydown', (evt) => {
+  if (!(evt.ctrlKey || evt.metaKey) || evt.shiftKey || evt.key.toLowerCase() !== 'z') return;
+  if (evt.target.closest('input, textarea')) return;
+  evt.preventDefault();
+  undo();
+});
+
+/* ---- Drag and drop trip pins: start, destination and checkpoints ---- */
+
+/* The place under the pointer, or the nearest one within 34 pixels. */
+function placeAtPointer(evt) {
+  const under = document.elementFromPoint(evt.clientX, evt.clientY);
+  if (!under || !els.svg.contains(under)) return null;
+  const node = under.closest('[data-node-id]');
+  const direct = node && getPlace(node.dataset.nodeId);
+  if (direct && isPlace(direct)) return direct;
+  const p = toSvgPoint(evt);
+  let near = null;
+  let best = 34 / els.svg.getScreenCTM().a;
+  for (const place of state.places) {
+    if (!isPlace(place)) continue;
+    const d = Math.hypot(place.x - p.x, place.y - p.y);
+    if (d < best) { best = d; near = place; }
+  }
+  return near;
+}
+
+function canDropPin(pin, id) {
+  if (pin.kind !== 'stop') return true;
+  if (id === state.fromId || id === state.toId) return false;
+  if (state.checkpoints.includes(id)) return id === pin.id;
+  return !!pin.id || state.checkpoints.length < MAX_CHECKPOINTS;
+}
+
+function markDropTarget(id) {
+  els.svg.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop'));
+  if (id) els.svg.querySelector(`.node[data-node-id="${id}"]`)?.classList.add('is-drop');
+}
+
+function movePin(evt) {
+  if (!drag.ghost) {
+    drag.ghost = document.createElement('div');
+    drag.ghost.className = `pin-ghost is-${drag.kind}`;
+    drag.ghost.textContent = drag.letter;
+    document.body.appendChild(drag.ghost);
+  }
+  drag.ghost.style.left = evt.clientX + 'px';
+  drag.ghost.style.top = evt.clientY + 'px';
+  const place = placeAtPointer(evt);
+  markDropTarget(place && canDropPin(drag, place.id) ? place.id : null);
+}
+
+function dropPin(pin, evt) {
+  const place = placeAtPointer(evt);
+  if (place && canDropPin(pin, place.id)) {
+    if (pin.kind === 'from') state.fromId = place.id;
+    else if (pin.kind === 'to') state.toId = place.id;
+    else if (!pin.id) state.checkpoints.push(place.id);
+    else state.checkpoints = state.checkpoints.map((c) => (c === pin.id ? place.id : c));
+  } else if (!place && pin.id) {
+    // Dropping a checkpoint away from every place removes it.
+    state.checkpoints = state.checkpoints.filter((c) => c !== pin.id);
+  }
+  refresh({ selects: true });
+}
+
+/* Which trip pin, if any, sits on this place right now? */
+function pinOnPlace(id) {
+  if (state.editMode || state.tab !== 'planner' || !state.route || state.route.kind !== 'ok') return null;
+  if (id === state.fromId) return { kind: 'from', letter: 'A' };
+  if (id === state.toId) return { kind: 'to', letter: 'B' };
+  const tour = state.route.tour;
+  const at = tour ? tour.ids.indexOf(id) : -1;
+  return at < 0 ? null : { kind: 'stop', id, letter: String(at + 1) };
+}
+
+/* ---- One pointer handler for places, pins and panning ---- */
+
+function startDrag(evt, what) {
+  drag = { ...what, pointerId: evt.pointerId, startX: evt.clientX, startY: evt.clientY, moved: false };
+}
+
+els.svg.addEventListener('pointerdown', (evt) => {
+  if (drag || evt.button > 1) return;
+  const nodeEl = evt.target.closest('[data-node-id]');
+  const place = nodeEl && getPlace(nodeEl.dataset.nodeId);
+  if (place && state.editMode && state.tool === 'move' && evt.button === 0) {
+    const p = toSvgPoint(evt);
+    startDrag(evt, { kind: 'place', id: place.id, dx: place.x - p.x, dy: place.y - p.y });
+    state.selected = { type: 'place', id: place.id };
+    refresh({ inspector: true });
+    evt.preventDefault();
+    return;
+  }
+  const pin = place && evt.button === 0 ? pinOnPlace(place.id) : null;
+  startDrag(evt, pin || { kind: 'pan', x: view.x, y: view.y });
+});
+
+els.pinTray.addEventListener('pointerdown', (evt) => {
+  const btn = evt.target.closest('[data-pin]');
+  if (!btn || drag || evt.button !== 0) return;
+  startDrag(evt, { kind: btn.dataset.pin, letter: btn.dataset.letter });
+  // Touch would otherwise keep sending events to the button only.
+  try { btn.releasePointerCapture(evt.pointerId); } catch (_) { /* ignore */ }
   evt.preventDefault();
 });
 
-els.svg.addEventListener('pointermove', (evt) => {
-  if (!drag) return;
-  const p = toSvgPoint(evt);
-  const place = getPlace(drag.id);
-  if (!place) return;
-  place.x = clamp(p.x + drag.dx, 46, 954);
-  place.y = clamp(p.y + drag.dy, 46, 636);
-  // The real road shape no longer fits once an end has moved.
-  for (const r of state.roads) {
-    if (r.path && (r.a === place.id || r.b === place.id)) delete r.path;
+window.addEventListener('pointermove', (evt) => {
+  if (!drag || evt.pointerId !== drag.pointerId) return;
+  if (!drag.moved) {
+    // A tiny movement is still a click.
+    if (Math.hypot(evt.clientX - drag.startX, evt.clientY - drag.startY) < 4) return;
+    drag.moved = true;
+    capture(evt);
+    els.mapFrame.classList.add('is-dragging');
   }
-  drag.moved = true;
-  renderMap();
+  if (drag.kind === 'pan') {
+    const scale = els.svg.getScreenCTM().a;
+    setView(drag.x - (evt.clientX - drag.startX) / scale, drag.y - (evt.clientY - drag.startY) / scale, view.zoom);
+  } else if (drag.kind === 'place') {
+    const p = toSvgPoint(evt);
+    const place = getPlace(drag.id);
+    if (!place) return;
+    place.x = clamp(p.x + drag.dx, 46, 954);
+    place.y = clamp(p.y + drag.dy, 46, 636);
+    // The real road shape no longer fits once an end has moved.
+    for (const r of state.roads) {
+      if (r.path && (r.a === place.id || r.b === place.id)) delete r.path;
+    }
+    renderMap();
+  } else {
+    movePin(evt);
+  }
 });
 
 function endDrag(evt) {
-  if (!drag) return;
-  const wasMoved = drag.moved;
+  if (!drag || evt.pointerId !== drag.pointerId) return;
+  const done = drag;
   drag = null;
   try { els.svg.releasePointerCapture(evt.pointerId); } catch (_) { /* ignore */ }
-  if (wasMoved) {
-    state.suppressClick = true;
-    refresh();
-  }
+  els.mapFrame.classList.remove('is-dragging');
+  if (done.ghost) done.ghost.remove();
+  markDropTarget(null);
+  // Pressing a place in Edit mode already selected it.
+  if (done.moved || done.kind === 'place') skipNextClick();
+  if (!done.moved) return;
+  if (done.kind === 'place') refresh();
+  else if (done.kind !== 'pan' && evt.type === 'pointerup') dropPin(done, evt);
 }
 
-els.svg.addEventListener('pointerup', endDrag);
-els.svg.addEventListener('pointercancel', endDrag);
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', endDrag);
+
+/* ---- Drop a saved map file on the map to load it ---- */
+
+const hasFiles = (evt) => evt.dataTransfer && Array.from(evt.dataTransfer.types).includes('Files');
+
+els.mapFrame.addEventListener('dragover', (evt) => {
+  if (!hasFiles(evt)) return;
+  evt.preventDefault();
+  els.mapFrame.classList.add('is-file-over');
+});
+els.mapFrame.addEventListener('dragleave', (evt) => {
+  if (!els.mapFrame.contains(evt.relatedTarget)) els.mapFrame.classList.remove('is-file-over');
+});
+els.mapFrame.addEventListener('drop', (evt) => {
+  if (!hasFiles(evt)) return;
+  evt.preventDefault();
+  els.mapFrame.classList.remove('is-file-over');
+  if (evt.dataTransfer.files[0]) readMapFile(evt.dataTransfer.files[0]);
+});
 
 els.svg.addEventListener('click', (evt) => {
+  if (state.suppressClick) {
+    state.suppressClick = false;
+    return;
+  }
   if (!state.editMode) {
     // In the planner, clicking a place adds or removes a checkpoint.
     const hit = state.tab === 'planner' && evt.target.closest('[data-node-id]');
     const place = hit && getPlace(hit.dataset.nodeId);
     if (place && isPlace(place)) toggleCheckpoint(place.id);
-    return;
-  }
-  if (state.suppressClick) {
-    state.suppressClick = false;
     return;
   }
 
@@ -2686,9 +2908,7 @@ els.saveMapBtn.addEventListener('click', saveMap);
 
 els.loadMapBtn.addEventListener('click', () => els.loadMapFile.click());
 
-els.loadMapFile.addEventListener('change', () => {
-  const file = els.loadMapFile.files && els.loadMapFile.files[0];
-  if (!file) return;
+function readMapFile(file) {
   const reader = new FileReader();
   reader.onload = () => {
     let obj;
@@ -2706,6 +2926,11 @@ els.loadMapFile.addEventListener('change', () => {
     applyLoadedMap(data);
   };
   reader.readAsText(file);
+}
+
+els.loadMapFile.addEventListener('change', () => {
+  const file = els.loadMapFile.files && els.loadMapFile.files[0];
+  if (file) readMapFile(file);
   els.loadMapFile.value = '';
 });
 
@@ -2716,11 +2941,13 @@ els.sampleBtn.addEventListener('click', () => {
 
 els.demoBtn.addEventListener('click', () => {
   const tab = state.tab;
+  clearHistory();
   state = Object.assign(demoState(), { tab, bench: state.bench });
   refresh({ selects: true, inspector: true });
 });
 
 els.resetBtn.addEventListener('click', () => {
+  clearHistory();
   state = freshState();
   syncTabs();
   refresh({ selects: true, inspector: true });

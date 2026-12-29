@@ -222,6 +222,20 @@
           <p class="tool-hint" id="toolHint">Drag a place to move it. Click a place or road to edit its details.</p>
         </div>
 
+        <div class="pin-tray" id="pinTray" role="group" aria-label="Trip pins to drag onto the map">
+          <span class="pin-hint">Drag onto a place</span>
+          <span class="pin is-from" data-pin="from" data-letter="A"><b>A</b>Start</span>
+          <span class="pin is-stop" data-pin="stop" data-letter="+"><b>+</b>Checkpoint</span>
+          <span class="pin is-to" data-pin="to" data-letter="B"><b>B</b>Destination</span>
+        </div>
+
+        <div class="map-tools" role="group" aria-label="Map view">
+          <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+          <button id="zoomFit" type="button" title="Show the whole map" disabled>Fit</button>
+          <button id="undoBtn" type="button" title="Undo the last change (Ctrl+Z)" disabled>Undo</button>
+        </div>
+
         <p class="map-credit" id="mapCredit" hidden>NUST H-12 · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
         <div class="map-legend" aria-label="Map legend">
           <span class="legend-item"><span class="swatch"></span>Road</span>
