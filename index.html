@@ -18,7 +18,7 @@
       </span>
       <span class="brand-text">
         <span class="brand-name">Campus Compass</span>
-        <span class="brand-sub">Route planner</span>
+        <span class="brand-sub">NUST H-12, Islamabad</span>
       </span>
     </a>
     <div class="conditions" id="scenarioGrid" role="group" aria-label="Today's conditions">
@@ -28,13 +28,14 @@
       <button class="condition" data-scenario="works" type="button" aria-pressed="false">Road works</button>
     </div>
     <div class="topbar-actions">
-      <span class="map-stat" id="mapStat">11 places · 19 roads open</span>
+      <span class="map-stat" id="mapStat"></span>
+      <button class="btn btn-top" id="demoBtn" type="button" title="Load the 11-place teaching map">Small demo</button>
       <button class="btn btn-top" id="sampleBtn" type="button" title="Load a 36-place sample campus">Big sample</button>
       <button class="btn btn-top" id="saveMapBtn" type="button" title="Download this map as a JSON file">Save map</button>
       <button class="btn btn-top" id="loadMapBtn" type="button" title="Load a map from a JSON file">Load map</button>
       <input type="file" id="loadMapFile" accept=".json,application/json" hidden />
       <button class="btn btn-top" id="editToggle" type="button" aria-pressed="false">Edit map</button>
-      <button class="btn btn-top" id="resetBtn" type="button">Reset demo</button>
+      <button class="btn btn-top" id="resetBtn" type="button" title="Load the NUST H-12 map again">NUST map</button>
     </div>
   </header>
 
@@ -108,7 +109,7 @@
       <section class="panel" id="panel-lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
         <div class="section-head">
           <h2>Algorithms lab</h2>
-          <p>Three algorithms run live on this map with the current scenario. Timings average 10 runs (one run above 150 places).</p>
+          <p>Three algorithms run live on this map with the current scenario. Use Small demo for a short step trace. Timings average 10 runs (one run above 150 places).</p>
         </div>
         <div class="algo-stack" id="labStats"></div>
         <div class="verify" id="labVerify" role="status"></div>
@@ -116,7 +117,7 @@
 
         <div class="section-head lab-matrix-head">
           <h2>All-pairs travel time</h2>
-          <p>Minutes between every pair of places, including current delays and closures.</p>
+          <p>Travel time in minutes between every pair of places, including current delays and closures.</p>
         </div>
         <div class="matrix-wrap" id="matrixWrap"></div>
         <p class="lab-note">BFS counts stops and ignores minutes. Floyd–Warshall tries every place as an intermediate point: O(V³). Johnson reweights the roads once, then runs Dijkstra from each place: O(VE log V) with our binary heap, which pays off on sparse maps with many places.</p>
@@ -164,6 +165,8 @@
           <rect width="1000" height="700" fill="#DCE5E2" />
           <rect width="1000" height="700" fill="url(#grid)" opacity=".55" />
 
+          <g id="nustBackdrop" hidden></g>
+          <g id="demoBackdrop" hidden>
           <!-- canal -->
           <path d="M0 652 C70 632 145 640 205 670 C238 686 226 700 184 700 L0 700 Z" fill="#B8D7E1" />
           <text x="52" y="686" class="map-water-label">Canal</text>
@@ -187,6 +190,8 @@
             <rect x="543" y="538" width="86" height="46" rx="6" stroke-dasharray="5 4" />
           </g>
 
+          </g>
+
           <!-- compass -->
           <g transform="translate(950 650)" opacity=".6" aria-hidden="true">
             <circle r="20" fill="none" stroke="#7E949A" stroke-width="1.5" />
@@ -204,6 +209,7 @@
           <p class="tool-hint" id="toolHint">Drag a place to move it. Click a place or road to edit its details.</p>
         </div>
 
+        <p class="map-credit" id="mapCredit" hidden>NUST H-12 · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
         <div class="map-legend" aria-label="Map legend">
           <span class="legend-item"><span class="swatch"></span>Road</span>
           <span class="legend-item"><span class="swatch slowed"></span>Slowed now</span>
@@ -218,6 +224,7 @@
     </section>
   </main>
 
+  <script src="nust-map.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

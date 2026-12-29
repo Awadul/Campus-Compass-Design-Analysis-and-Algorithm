@@ -264,7 +264,7 @@
   .shot { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; }
   .crop { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
   .crop img { display: block; }
-  .two.pic { grid-template-columns: 0.66fr 1.34fr; gap: 34px; }
+  .two.pic { grid-template-columns: 0.6fr 1.4fr; gap: 32px; }
   .big { font-family: var(--font-ui); font-size: 58px; font-weight: 600; line-height: 1; color: var(--ink); }
   .big small { font-size: 24px; font-weight: 600; color: var(--muted); }
   .cap { font-size: 18px; color: var(--muted); margin: 4px 0 20px; }
@@ -278,7 +278,7 @@
     <p class="eyebrow">Design and Analysis of Algorithms · Course Project · Bachelor level</p>
     <h1>Campus Compass</h1>
     <div class="bar"></div>
-    <p class="sub">Where should the campus ambulance wait, and which road closure hurts most? Answered with all-pairs shortest paths.</p>
+    <p class="sub">How fast can an ambulance reach any part of NUST, and what one change would make it faster? Answered with all-pairs shortest paths on the real campus map.</p>
   </div>
   <div class="meta">
     <div><strong>Muhammad Awais Abdullah · Nafeel Mannan</strong>December 2026</div>
@@ -286,39 +286,38 @@
   </div>
 </section>
 
-<!-- 2. Where should the campus ambulance wait? -->
+<!-- 2. Can one ambulance cover all of NUST? -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">The problem</p>
-    <h2>Where should the campus ambulance wait?</h2>
+    <h2>Can one ambulance cover all of NUST?</h2>
   </div>
   <div class="slide-body">
 <div class="two pic"><div>
-<div class="big">16 <small>min</small></div><p class="cap">Worst case today, from the Medical Centre to the Student Hostel</p>
-<div class="big">11 <small>min</small></div><p class="cap">Worst case if it waits at the Library</p>
-<p>A map app answers “A to B”. A campus planner needs <strong>every place at once</strong>:</p>
-<p>Where to wait? Which closure hurts most?</p>
-</div><div><img class="shot" src="slide-images/emergency.png" alt="Emergency planner with two suggested stations and the most critical road in red"><p class="cap" style="margin-top:10px">Shown: two stations (S), worst case 9 min.</p></div></div>
+<div class="big">3:10 <small>min</small></div><p class="cap">Longest drive from the NUST Medical Center, to Gate 2</p>
+<div class="big">2:13 <small>min</small></div><p class="cap">Longest drive with one standby point added at ASAB</p>
+<p>The Medical Center is on the east side. Many hostels are in the west.</p>
+</div><div><img class="shot" src="slide-images/emergency.png" alt="NUST map with the Medical Center and ASAB marked as stations"><p class="cap" style="margin-top:8px">S marks the two stations. Map data © OpenStreetMap contributors.</p></div></div>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>2 / 13</span></div>
 </section>
 
-<!-- 3. The campus is a weighted graph -->
+<!-- 3. The real NUST road network as a graph -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Model</p>
-    <h2>The campus is a weighted graph</h2>
+    <h2>The real NUST road network as a graph</h2>
   </div>
   <div class="slide-body">
 <div class="two"><div>
-<ul><li><strong>Vertices:</strong> 11 places</li><li><strong>Edges:</strong> 19 roads, two-way or one-way</li><li><strong>Weights:</strong> travel time in minutes, at least 1</li><li><strong>Closed roads</strong> are removed before solving</li></ul>
-<p class="key">The map is an illustrative campus. A real campus is loaded as a data file, with no code change.</p></div>
-<table><thead><tr><th>Condition</th><th>Effect</th><th>Can change the route?</th></tr></thead><tbody>
-<tr><td>Rush hour</td><td>4 marked roads × 1.8</td><td><strong>Yes</strong></td></tr>
-<tr><td>Road works</td><td>2 marked roads closed</td><td><strong>Yes</strong></td></tr>
-<tr><td>Heavy rain</td><td>Every road × 1.4</td><td>Time only*</td></tr>
-<tr><td>Time of day</td><td>Every road × 0.8 to 1.5</td><td>Time only*</td></tr></tbody></table></div>
-<p class="cap" style="margin-top:22px">* Scaling every road equally keeps the same shortest path. Rounding to whole minutes can still tip a near-tie.</p>
+<ul><li><strong>22 places:</strong> schools, hostels, gates</li><li><strong>141 junctions</strong> link them</li><li><strong>230 roads</strong>, 19 km, some one-way</li><li><strong>Weight:</strong> driving time in seconds</li></ul>
+<p class="key">Main roads use the 40 km/h limit recorded in OpenStreetMap. Service roads are assumed at 20 km/h.</p></div>
+<table class="small"><thead><tr><th>What-if condition</th><th>Effect</th><th>New route?</th></tr></thead><tbody>
+<tr><td>Rush hour</td><td>Main roads × 1.8</td><td><strong>Yes</strong></td></tr>
+<tr><td>Road works</td><td>One key road closed</td><td><strong>Yes</strong></td></tr>
+<tr><td>Heavy rain</td><td>All roads × 1.4</td><td>Time only*</td></tr>
+<tr><td>Time of day</td><td>All roads × 0.8–1.5</td><td>Time only*</td></tr></tbody></table></div>
+<p class="cap" style="margin-top:14px">* Scaling every road equally keeps the same shortest path, apart from rounding. Conditions are what-if settings, not measured traffic.</p>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>3 / 13</span></div>
 </section>
@@ -334,7 +333,7 @@
 <div><h3><span>1</span>Build the graph</h3><p>Apply the current conditions and drop closed roads.</p></div>
 <div><h3><span>2</span>Solve all pairs</h3><p>Floyd–Warshall fills the full travel-time table.</p></div>
 <div><h3><span>3</span>Place stations</h3><p>Pick the places that make the worst trip shortest.</p></div>
-<div><h3><span>4</span>Rank roads</h3><p>Close each road in turn and solve again.</p></div></div><div class="rule"></div>
+<div><h3><span>4</span>Rank roads</h3><p>Close each road in turn and run Dijkstra again.</p></div></div><div class="rule"></div>
 <table><thead><tr><th>Algorithm</th><th>Technique</th><th>Its job here</th></tr></thead><tbody>
 <tr><td><strong>Floyd–Warshall</strong></td><td>Dynamic programming</td><td>All-pairs travel times</td></tr>
 <tr><td><strong>Johnson</strong></td><td>Bellman–Ford + greedy Dijkstra</td><td>Independent check; faster on large sparse maps</td></tr>
@@ -385,47 +384,48 @@
   </div>
   <div class="slide-body">
 <p class="lead">Choose <code>k</code> places so the farthest place is as close as possible: the <strong>k-centre</strong> problem.</p>
-<table><thead><tr><th></th><th>Exact search</th><th>Greedy, farthest-first</th></tr></thead><tbody>
-<tr><td>Method</td><td>Try every set of <code>k</code> places</td><td>Keep today’s station, add the farthest place</td></tr>
-<tr><td>Time after all pairs</td><td><code>O(C(V, k) · V · k)</code></td><td><code>O(V · k)</code></td></tr>
-<tr><td>Quality</td><td>Best possible</td><td>At most 2 × best, on two-way roads</td></tr></tbody></table>
-<div class="rule"></div><p><strong>Why at most twice?</strong> Let the best worst-case be <code>r</code>. If greedy left a place more than <code>2r</code> away, we would have <code>k + 1</code> places all more than <code>2r</code> apart. Two of them share one optimal station, so they are at most <code>2r</code> apart. Contradiction.</p>
-<p class="key">k-centre is NP-hard when <code>k</code> is part of the input, so large maps use greedy.</p>
+<table><thead><tr><th>For NUST, two stations</th><th class="num">Longest drive</th><th>Stations</th></tr></thead><tbody>
+<tr><td>Greedy: keep Medical Center, add farthest</td><td class="num">2:24</td><td>+ Gate 2</td></tr>
+<tr><td><strong>Exact: keep Medical Center, add best</strong></td><td class="num best">2:13</td><td><strong>+ ASAB</strong></td></tr>
+<tr><td>Exact: choose both freely</td><td class="num">2:07</td><td>Razi Hostels + NSTP</td></tr></tbody></table>
+<div class="rule"></div><p><strong>Greedy is at most twice the best on two-way roads.</strong> If a place were over <code>2r</code> away, then <code>k + 1</code> places would be over <code>2r</code> apart, yet two must share one optimal station within <code>r</code>.</p>
+<p class="key">k-centre is NP-hard when <code>k</code> is part of the input. With 22 places, exact search is instant.</p>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>7 / 13</span></div>
 </section>
 
-<!-- 8. A better waiting point saves 3 to 7 minutes -->
+<!-- 8. Add a point; don’t move the Medical Center -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Results</p>
-    <h2>A better waiting point saves 3 to 7 minutes</h2>
+    <h2>Add a point; don’t move the Medical Center</h2>
   </div>
   <div class="slide-body">
-<table><thead><tr><th>Condition</th><th class="num">Today: Medical Centre</th><th class="num">Best single point</th><th class="num">Best two points</th><th class="num">Greedy two</th></tr></thead><tbody>
-<tr><td>Normal</td><td class="num">16 min</td><td class="num best">11 min, Library</td><td class="num">9 min, Library + Cafeteria</td><td class="num">13 min</td></tr>
-<tr><td>Rush hour</td><td class="num">16 min</td><td class="num best">13 min, Library</td><td class="num">11 min, Cafeteria + Medical</td><td class="num">14 min</td></tr>
-<tr><td>Heavy rain</td><td class="num">22 min</td><td class="num best">15 min, Library</td><td class="num">13 min, Library + Cafeteria</td><td class="num">18 min</td></tr>
-<tr><td>Road works</td><td class="num">16 min</td><td class="num best">11 min, Library</td><td class="num">9 min, Library + Parking Lot</td><td class="num">13 min</td></tr></tbody></table>
-<p class="cap" style="margin-top:8px">Worst travel time from the nearest station to any place, at 10:00. Greedy keeps the Medical Centre.</p>
-<div class="two"><p><strong>The Library wins in every condition</strong> as the single waiting point.</p>
-<p><strong>Hidden risk:</strong> during road works, only the Parking Lot road still reaches the Student Hostel. If it closes too, the hostel is cut off.</p></div>
+<table><thead><tr><th>Condition</th><th class="num">Medical Center only</th><th class="num">With ASAB</th><th>Best place to add</th></tr></thead><tbody>
+<tr><td>Normal</td><td class="num">3:10</td><td class="num best">2:13</td><td>ASAB</td></tr>
+<tr><td>Rush hour</td><td class="num">5:20</td><td class="num best">3:47</td><td>Razi Hostels (3:23)</td></tr>
+<tr><td>Heavy rain</td><td class="num">4:26</td><td class="num best">3:05</td><td>ASAB</td></tr>
+<tr><td>Road works</td><td class="num">6:08</td><td class="num best">2:13</td><td>ASAB</td></tr></tbody></table>
+<p class="cap" style="margin-top:6px">Longest drive to any of the 22 places, in minutes:seconds, at 10:00.</p>
+<div class="two"><p><strong>Moving barely helps.</strong> The best single spot, SEECS, takes 2:52. That saves only 18 seconds.</p>
+<p><strong>Adding helps a lot.</strong> A western point cuts the longest drive by 26–41% for any service-road speed from 10 to 40 km/h.</p></div>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>8 / 13</span></div>
 </section>
 
-<!-- 9. The best route reacts to conditions -->
+<!-- 9. One closed road doubles the longest drive -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Results</p>
-    <h2>The best route reacts to conditions</h2>
+    <h2>One closed road doubles the longest drive</h2>
   </div>
   <div class="slide-body">
-<div class="two pic"><div><table class="small"><thead><tr><th>Main Gate → Cafeteria</th><th class="num">Time</th></tr></thead><tbody>
-<tr><td>Normal, via Library</td><td class="num">17 min</td></tr><tr><td><strong>Rush hour, via Parking Lot</strong></td><td class="num best">19 min</td></tr>
-<tr><td>Heavy rain, via Library</td><td class="num">24 min</td></tr><tr><td>Road works, via Library and CS Block</td><td class="num">18 min</td></tr></tbody></table>
-<p style="margin-top:22px">In rush hour the usual route would take <strong>21 min</strong>. The detour saves 2.</p></div>
-<img class="shot" src="slide-images/rush.png" alt="Rush hour route from Main Gate to Cafeteria through the Parking Lot"></div>
+<div class="two pic"><div>
+<div class="big">6:08 <small>min</small></div><p class="cap">Medical Center only, with the road closed</p>
+<div class="big">2:13 <small>min</small></div><p class="cap">With the ASAB point: no change at all</p>
+<p>Closing a <strong>34 m</strong> road beside the Medical Center forces a detour around the south.</p>
+<p>SEECS goes from 1:28 to <strong>3:56</strong>.</p></div>
+<div><img class="shot" src="slide-images/works.png" alt="Detour from the Medical Center to SEECS around the south of campus"><p class="cap" style="margin-top:8px">Map data © OpenStreetMap contributors.</p></div></div>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>9 / 13</span></div>
 </section>
@@ -442,8 +442,8 @@
 <tr><td>Floyd–Warshall</td><td><code>Θ(V³)</code></td><td><code>Θ(V²)</code></td></tr>
 <tr><td>Johnson, our binary heap</td><td><code>O(VE log V)</code></td><td><code>Θ(V²)</code></td></tr>
 <tr><td>Johnson, Fibonacci heap</td><td><code>O(V² log V + VE)</code></td><td><code>Θ(V²)</code></td></tr>
-<tr><td>Rank critical roads</td><td><code>O(E · V³)</code></td><td><code>Θ(V²)</code></td></tr></tbody></table>
-<p class="key"><strong>Dense map</strong> (E close to V²): Floyd–Warshall wins. <strong>Sparse map</strong> (E close to V): Johnson is <code>O(V² log V)</code> and wins as V grows. For one single trip, one Dijkstra run would be enough.</p>
+<tr><td>Rank critical roads, P places</td><td><code>O(E · P · E log V)</code></td><td><code>Θ(V²)</code></td></tr></tbody></table>
+<p class="key"><strong>NUST is sparse</strong> (V = 163, E = 230). Testing every closure with Floyd–Warshall would take about 1 billion steps. Since times are positive, Dijkstra from the 22 places is enough, and the app finishes in about half a second.</p>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>10 / 13</span></div>
 </section>
@@ -467,17 +467,18 @@
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>11 / 13</span></div>
 </section>
 
-<!-- 12. From “A to B” to a planning decision -->
+<!-- 12. A small change with a clear benefit -->
 <section class="slide">
   <div class="slide-head">
     <p class="eyebrow">Conclusion</p>
-    <h2>From “A to B” to a planning decision</h2>
+    <h2>A small change with a clear benefit</h2>
   </div>
   <div class="slide-body">
-<div class="two"><div><p class="lead"><strong>What we showed</strong></p><ul>
-<li>Moving the waiting point cuts the worst case from 16 to 11 minutes</li><li>All-pairs results reveal risky roads</li><li>Two independent algorithms agree on every pair</li><li>Measured growth follows the theory</li></ul></div>
-<div><p class="lead"><strong>Limits and next steps</strong></p><ul><li>The map is illustrative: next, measure a real campus</li><li>Every place counts equally: next, weight by number of people</li><li>Times assume the ambulance is free and ready to leave</li><li>No live traffic or turn restrictions</li></ul></div></div>
-<p class="key">Live demo: open <code>index.html</code>, then the <strong>Emergency</strong> tab.</p>
+<div class="two"><div><p class="lead"><strong>What we recommend</strong></p><ul>
+<li>Keep the Medical Center as it is</li><li>Test a standby point in the west, near ASAB</li><li>Protect the short road beside the Medical Center</li></ul>
+<p>Two independent algorithms agree on every pair.</p></div>
+<div><p class="lead"><strong>What we have not measured</strong></p><ul><li>Actual ambulance speeds and dispatch time</li><li>Real traffic, or how many people are at each place</li><li>Whether OpenStreetMap has every road and gate rule</li></ul></div></div>
+<p class="key">Next step: time a few real drives and check them against the model. Live demo: open <code>index.html</code>, then <strong>Emergency</strong>.</p>
   </div>
   <div class="slide-foot"><span>Campus Compass · DAA course project</span><span>12 / 13</span></div>
 </section>

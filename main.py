@@ -9,15 +9,18 @@ in the Normal scenario and prints:
   2. the fewest-stops route (BFS) with the real minutes of that path,
   3. the Floyd-Warshall vs Johnson agreement on every pair of places,
   4. the same check on the Week 8 lecture graph, which has negative weights,
-  5. the emergency plan: best ambulance stations and the most critical roads.
+  5. the emergency plan on the small demo map,
+  6. the emergency plan on the real NUST H-12 map (nust-map.js).
 
 The data and rules match the web app (index.html, app.js).
 Python 3 standard library only. Run: python main.py
 """
 
 import heapq
+import json
 import math
 from itertools import combinations
+from pathlib import Path
 
 # (id, name) - same 11 places as DEFAULT_PLACES in app.js.
 PLACES = [
@@ -246,6 +249,34 @@ def critical_roads(n, edges, dist):
     return sorted(rows, key=lambda r: -r[0])
 
 
+# ---------------- Real NUST map ----------------
+
+def nust_plan(scenario):
+    """All-pairs times (seconds) between NUST places. Junctions are only passed through."""
+    text = Path(__file__).with_name("nust-map.js").read_text(encoding="utf-8")
+    data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    index = {p["id"]: i for i, p in enumerate(data["places"])}
+    arcs = []
+    for r in data["roads"]:
+        cost = effective_cost(r["base"], r["rush"], r["closed"], scenario)
+        if cost is None:
+            continue
+        arcs.append((index[r["a"]], index[r["b"]], cost))
+        if not r["oneway"]:
+            arcs.append((index[r["b"]], index[r["a"]], cost))
+    n = len(index)
+    full, _ = floyd_warshall(n, arcs)
+    check, _ = johnson(n, arcs)
+    spots = [i for i, p in enumerate(data["places"]) if p.get("kind") != "junction"]
+    names = [data["places"][i]["name"] for i in spots]
+    dist = [[full[i][j] for j in spots] for i in spots]
+    return names, dist, n, full == check
+
+
+def clock(seconds):
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
 # ---------------- Helpers for printing ----------------
 
 def name(i):
@@ -353,7 +384,7 @@ def main():
         print(f"  {label:<18}{names}: worst {worst} min ({name(at)}), average {avg:.1f}")
 
     medical = 9
-    print("Emergency planner (worst time from a station to any place):")
+    print("Emergency planner, small demo map (worst time from a station to any place):")
     show("Today:", (medical,))
     for k in (1, 2):
         show(f"Best {k}:", exact_stations(fw_dist, k))
@@ -361,6 +392,19 @@ def main():
     print("  Most critical roads (minutes added over all pairs if closed):")
     for added, (u, v, _) in critical_roads(n, edges, fw_dist)[:3]:
         print(f"    {name(u)} - {name(v)}: +{added}")
+    print()
+
+    # 6. The same question on the real campus.
+    print("NUST H-12, real roads (worst driving time, min:sec):")
+    print(f"  {'Condition':<12}{'Medical Center':>15}{'+ ASAB':>9}   Best place to add")
+    for scenario in SCENARIOS:
+        names, dist, n, same = nust_plan(scenario)
+        med = names.index("NUST Medical Center")
+        asab = names.index("ASAB")
+        add = min((i for i in range(len(names)) if i != med), key=lambda i: coverage(dist, (med, i))[:2])
+        print(f"  {SCENARIO_NAMES[scenario]:<12}{clock(coverage(dist, (med,))[0]):>15}"
+              f"{clock(coverage(dist, (med, asab))[0]):>9}   {names[add]} ({clock(coverage(dist, (med, add))[0])})")
+    print(f"  {len(names)} places, {n - len(names)} junctions. Floyd-Warshall and Johnson agree: {'yes' if same else 'NO'}")
 
 
 if __name__ == "__main__":

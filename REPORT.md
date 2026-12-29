@@ -11,7 +11,44 @@
 
 **Main question:** where should campus ambulances wait so that the hardest place to reach is reached as fast as possible, and which road closure would hurt most? Both answers need the travel time between every pair of places, which is why the project uses all-pairs shortest paths. The route planner uses the same table for single trips.
 
-The default map is an illustrative campus, not a survey of a real one. Its results show the method. Real use needs measured places and times.
+The app opens on the **real NUST H-12 campus**, built from OpenStreetMap (section 1.1). A small 11-place teaching map is kept for hand-checkable traces and is loaded with the **Small demo** button. In sections 1 to 5, "default map" means this small demo map unless NUST is named.
+
+### 1.1 NUST data and results
+
+**Data.** Roads and places come from OpenStreetMap (© OpenStreetMap contributors, ODbL), downloaded on 30 December 2026 and stored in `nust-map.js`. The driving network inside the campus boundary was reduced to 22 places, 141 junctions and 230 roads (about 19 km). Dead ends and parking loops that serve none of the 22 places were removed. Each place is attached to a nearby point on the road network.
+
+**Weights.** Driving time in whole seconds. Main roads use the 40 km/h limit recorded in OpenStreetMap. Service roads have no recorded limit, so 20 km/h is assumed.
+
+**Question.** The planner minimises the longest drive from the nearest station to any of the 22 places. The NUST Medical Center is taken as today's station; actual dispatch practice was not checked.
+
+| Condition (what-if) | Medical Center only | Medical Center + ASAB | Best place to add | Greedy addition |
+|---|---|---|---|---|
+| Normal | 3:10 | 2:13 | ASAB, 2:13 | Gate 2, 2:24 |
+| Rush hour (main roads × 1.8) | 5:20 | 3:47 | Razi Hostels, 3:23 | Gate 2, 4:09 |
+| Heavy rain (all roads × 1.4) | 4:26 | 3:05 | ASAB, 3:05 | Gate 2, 3:22 |
+| Road works (one road closed) | 6:08 | 2:13 | ASAB, 2:13 | Gate 1, 3:24 |
+
+**Findings.**
+
+- Moving the single station barely helps: the best single place, SEECS, gives 2:52, only 18 seconds better.
+- Keeping the Medical Center and adding ASAB gives 2:13, within 6 seconds of the best possible pair (Razi Hostels + NSTP, 2:07).
+- Closing one 34 m road beside the Medical Center doubles its longest drive to 6:08. With the ASAB point the longest drive stays 2:13.
+- In this data, a 44 m road next to it is the only link from the Medical Center and Gate 10 to the rest of the campus network.
+
+**Sensitivity.** The unknown service-road speed was varied. The best exact spot changes, but a western point always helps.
+
+| Service-road speed | Medical Center only | With the best added point | Added point | Reduction |
+|---|---|---|---|---|
+| 10 km/h | 210 s | 155 s | ASAB | 26% |
+| 15 km/h | 194 s | 134 s | ASAB | 31% |
+| 20 km/h (used) | 191 s | 132 s | ASAB | 31% |
+| 25 km/h | 189 s | 128 s | Razi Hostels | 32% |
+| 30 km/h | 188 s | 120 s | Razi Hostels | 36% |
+| 40 km/h | 186 s | 109 s | Razi Hostels | 41% |
+
+These use unrounded road times, so they can differ from the app by a second or two.
+
+**Limits.** Rush hour, rain and road works are what-if settings, not measurements. Dispatch time, real ambulance speeds, traffic and the number of people at each place are not included. OpenStreetMap may miss roads or gate rules. The result should be checked with timed drives before any real decision.
 
 A campus has places (gates, blocks, hostels, car parks) and roads between them.
 Each road has a base travel time in minutes. Conditions change during the day:
@@ -109,9 +146,9 @@ The **Emergency** tab works on the Floyd–Warshall table for the current condit
 - **Coverage** of a set of stations is the largest travel time from the nearest station to any place.
 - **Exact search** tries every set of `k` places (`k` = 1 to 3) and keeps the smallest worst time. Ties go to the smaller average.
 - **Greedy (farthest-first)** keeps today's station and repeatedly adds the place farthest from all stations.
-- **Critical roads:** each open road is closed in turn and all pairs are solved again. Roads that cut places off rank first, then roads that add the most minutes over all pairs.
+- **Critical roads:** each open road is closed in turn and all trips between places are solved again. Times are positive, so Johnson's `h` is 0 and only its Dijkstra stage is needed, from each of the `P` places. On maps with junctions, a road that serves a single place is treated as its driveway and left out. Roads that cut places off rank first, then roads that add the most minutes over all pairs.
 
-Exact search and critical roads run on maps of up to 60 places. Larger maps use greedy only.
+Exact search runs on maps of up to 60 places, and critical roads also need at most 400 roads. Larger maps use greedy only. A second exact search keeps today's station and finds the best places to add.
 
 ### 2.7 Scenario, time and direction handling
 
@@ -175,7 +212,7 @@ Let `V = |places|`, `E = |open roads|`. A road gives one arc when one-way and tw
 | Johnson | all pairs | one run gives all pairs | Bellman–Ford `O(V·E)` + reweight `O(E)` + `V` × Dijkstra `O((V + E) log V)` with a binary heap = `O(V·E log V)` on a connected map. A Fibonacci heap would give `O(V² log V + V·E)` | `O(V²)` for `dist`, `O(V + E)` extra |
 | Exact stations | – | after all pairs | `O(C(V, k) · V · k)` | `O(k)` |
 | Greedy stations | – | after all pairs | `O(V · k)` with stored nearest times; the app recomputes them, `O(V · k²)`, with `k ≤ 3` | `O(V)` |
-| Critical roads | – | one all-pairs run per road | `O(E · V³)` | `O(V²)` |
+| Critical roads | – | Dijkstra from `P` places, per road | `O(E · P · E log V)`; Floyd–Warshall each time would be `O(E · V³)` | `O(V + E + P²)` |
 
 Choosing the best `k` stations is NP-hard when `k` is part of the input.
 
@@ -279,7 +316,7 @@ Each time is the worst travel time from the nearest station to any place.
 - Time of day and Heavy rain multiply every road by the same factor, so they change times but not which path is truly shortest. Rounding to whole minutes can still tip a near-tie. Rush hour and Road works affect only some roads, so they can change the route.
 - The lab times one run instead of 10 on maps above 150 places, to keep the page responsive.
 
-- The app is a static web page (`index.html`, `styles.css`, `app.js`, no libraries, no build step). Run it with `python -m http.server 5500 --bind 127.0.0.1` and open `http://127.0.0.1:5500/index.html`.
+- The app is a static web page (`index.html`, `styles.css`, `app.js`, `nust-map.js`, no libraries, no build step). Run it with `python -m http.server 5500 --bind 127.0.0.1` and open `http://127.0.0.1:5500/index.html`.
 - The map is a weighted graph with positive integer times. Roads are two-way unless marked one-way (traffic from the first place to the second only). There are no turn restrictions and no negative times, so no negative cycles exist.
 - The time-of-day control applies one traffic factor to every open road, from ×0.8 to ×1.5. It is a simple 24-hour table, not a live traffic feed.
 - **Save map** downloads the current map, scenario, hour and trip as a JSON file. **Load map** checks a JSON file before use: 2 to 400 places, up to 4,000 roads. Bad files are refused with a message.
@@ -305,13 +342,14 @@ Controls for the newer features:
 
 ### Command-line demo (`main.py`)
 
-`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints five results:
+`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints six results:
 
 1. the fastest route and its time (Floyd–Warshall),
 2. the fewest-stops route and the real minutes of that path (BFS),
 3. the Floyd–Warshall vs Johnson check on every place pair,
 4. the same check on the lecture graph with negative weights,
-5. the best ambulance stations and the most critical roads.
+5. the best ambulance stations and the most critical roads on the small map,
+6. the NUST results under all four conditions.
 
 Run it from the project folder:
 
@@ -345,7 +383,7 @@ Week 8 lecture graph (arcs -4 and -5):
   Potentials h: [0, -1, -5, 0, -4]
   Result: agree on all 25 pairs
 
-Emergency planner (worst time from a station to any place):
+Emergency planner, small demo map (worst time from a station to any place):
   Today:            Medical Centre: worst 16 min (Student Hostel), average 8.5
   Best 1:           Library: worst 11 min (Student Hostel), average 6.7
   Best 2:           Library + Cafeteria: worst 9 min (Main Gate), average 5.5
@@ -354,6 +392,14 @@ Emergency planner (worst time from a station to any place):
     Bus Stop - Medical Centre: +112
     Library - CS Block: +112
     Main Gate - Admin Block: +104
+
+NUST H-12, real roads (worst driving time, min:sec):
+  Condition    Medical Center   + ASAB   Best place to add
+  Normal                 3:10     2:13   ASAB (2:13)
+  Rush hour              5:20     3:47   Razi Hostels (3:23)
+  Heavy rain             4:26     3:05   ASAB (3:05)
+  Road works             6:08     2:13   ASAB (2:13)
+  22 places, 141 junctions. Floyd-Warshall and Johnson agree: yes
 ```
 
 The demo solves one fixed trip on the default map (two-way roads, Normal, 10:00). The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.

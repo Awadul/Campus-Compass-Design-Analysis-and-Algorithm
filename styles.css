@@ -853,6 +853,41 @@ select:hover { border-color: var(--ink-2); }
 .plan-roads td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 .road-line.is-critical { stroke: var(--red); }
 
+.route-stop.is-via { font-size: 11.5px; padding: 1px 0; }
+.route-stop.is-via .route-name { color: rgba(244, 247, 246, 0.62); }
+.route-stop.is-via .route-dot { width: 5px; height: 5px; }
+
+/* ---------------- Real map ---------------- */
+
+.campus-area { fill: #E9EFE9; stroke: #A9BBB6; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.campus-building { fill: #C6D3D1; stroke: #B3C2C0; stroke-width: 0.6; }
+.junction { fill: #8FA3A6; }
+.junction.is-selected { fill: var(--orange); }
+.is-detailed .road-casing { stroke-width: 4.6; }
+.is-detailed .road-line { stroke-width: 2.8; }
+.is-detailed .road-line.is-critical { stroke-width: 6; }
+/* A closed road is short on a real map, so make it easy to see. */
+.is-detailed .road-line.is-closed { stroke: var(--red); stroke-width: 6; stroke-dasharray: 3 3; stroke-linecap: butt; }
+.is-detailed .road-hit { stroke-width: 9; }
+.is-detailed .route-under { stroke-width: 8; }
+.is-detailed .route-line { stroke-width: 5; }
+.is-detailed .node-dot { stroke-width: 2; }
+.road-casing, .road-line, .route-line, .route-under { stroke-linejoin: round; }
+
+.map-credit {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  z-index: 4;
+  margin: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(248, 250, 248, 0.85);
+  font-size: 10.5px;
+  color: var(--ink-2);
+}
+.map-credit a { color: inherit; }
+
 /* ---------------- Map stage ---------------- */
 
 .map-stage {

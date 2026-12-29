@@ -59,8 +59,11 @@ const SCENARIO_INFO = {
 
 /* ---------------- State ---------------- */
 
-function freshState() {
+function demoState() {
   return {
+    title: 'Small demo campus',
+    unit: 'min',            // 'min' or 's': what road.base counts
+    backdrop: 'demo',       // 'demo' | 'nust' | 'none'
     places: DEFAULT_PLACES.map((p) => ({ ...p })),
     roads: DEFAULT_ROADS.map((r) => ({ ...r, oneway: false })),
     scenario: 'normal',
@@ -86,7 +89,40 @@ function freshState() {
   };
 }
 
-let state = freshState();
+/* The app opens on the real NUST H-12 map from nust-map.js. */
+function freshState() {
+  const s = demoState();
+  if (typeof NUST_MAP === 'undefined') return s;
+  const data = parseMapData(NUST_MAP);
+  if (data.error) return s;
+  return Object.assign(s, data, {
+    stationId: null,
+    uidPlace: data.places.length + 1,
+    uidRoad: data.roads.length + 1,
+  });
+}
+
+let state = null; // set at the end of the file, once every helper exists
+
+/* Junctions are road crossings. Routes pass through them, but they are not
+   places people travel to, so menus, tables and the planner skip them.     */
+function isPlace(p) { return p.kind !== 'junction'; }
+function placeIndices() {
+  const list = [];
+  state.places.forEach((p, i) => { if (isPlace(p)) list.push(i); });
+  return list;
+}
+
+/* Show a time in the unit of the current map: 17 min, or 3:11 min. */
+function formatTime(v, withUnit = true) {
+  if (!Number.isFinite(v)) return '∞';
+  let text = String(Math.round(v * 10) / 10);
+  if (state.unit === 's') {
+    const s = Math.round(v);
+    text = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  return withUnit ? text + ' min' : text;
+}
 
 /* ---------------- DOM references ---------------- */
 
@@ -100,6 +136,10 @@ const els = {
   panelPlanner: document.getElementById('panel-planner'),
   panelLab: document.getElementById('panel-lab'),
   panelPlan: document.getElementById('panel-plan'),
+  mapCredit: document.getElementById('mapCredit'),
+  demoBtn: document.getElementById('demoBtn'),
+  demoBackdrop: document.getElementById('demoBackdrop'),
+  nustBackdrop: document.getElementById('nustBackdrop'),
   stationSelect: document.getElementById('stationSelect'),
   countBtns: Array.from(document.querySelectorAll('.count-btn')),
   planMount: document.getElementById('planMount'),
@@ -627,9 +667,36 @@ function negativeCheck() {
    place that is farthest from every station: O(n * k). Its worst case is at
    most twice the best possible when all roads are two-way.
    Question 2: which road closure hurts most? Close each open road in turn
-   and solve all pairs again: O(E * V^3).                                    */
+   and solve again. Repeating Floyd–Warshall would cost O(E * V^3). Road maps
+   are sparse and times are positive (so Johnson's h is 0), so we run only
+   Johnson's Dijkstra stage from each of the P places: O(E * P * E log V).   */
 
-const PLAN_LIMIT = 60; // larger maps use the greedy method only
+const PLAN_LIMIT = 60;       // more places than this: greedy method only
+const CRITICAL_LIMIT = 400;  // more roads than this: no closure ranking
+
+/* Times from each source to each target, skipping one road. */
+function placeTimes(n, edges, sources, skip) {
+  const adj = Array.from({ length: n }, () => []);
+  for (const e of edges) {
+    if (e === skip) continue;
+    adj[e.u].push([e.v, e.cost]);
+    if (!e.oneway) adj[e.v].push([e.u, e.cost]);
+  }
+  return sources.map((s) => {
+    const d = new Array(n).fill(Infinity);
+    d[s] = 0;
+    const heap = new MinHeap();
+    heap.push([0, s]);
+    while (heap.size) {
+      const [du, u] = heap.pop();
+      if (du > d[u]) continue;
+      for (const [v, w] of adj[u]) {
+        if (du + w < d[v]) { d[v] = du + w; heap.push([du + w, v]); }
+      }
+    }
+    return sources.map((t) => d[t]);
+  });
+}
 
 function coverage(dist, stations) {
   let worst = 0;
@@ -644,10 +711,12 @@ function coverage(dist, stations) {
   return { stations: stations.slice(), worst, worstAt, avg: sum / dist.length };
 }
 
-function exactStations(dist, k) {
+/* `fixed` stations are always kept, so this also answers
+   "keep today's station: what is the best place to add?" */
+function exactStations(dist, k, fixed = []) {
   const n = dist.length;
   let best = null;
-  const pick = [];
+  const pick = fixed.slice();
   const walk = (start) => {
     if (pick.length === k) {
       const c = coverage(dist, pick);
@@ -655,6 +724,7 @@ function exactStations(dist, k) {
       return;
     }
     for (let i = start; i < n; i++) {
+      if (fixed.includes(i)) continue;
       pick.push(i);
       walk(i + 1);
       pick.pop();
@@ -675,43 +745,78 @@ function greedyStations(dist, first, k) {
 }
 
 /* Rank roads by the travel time that all pairs lose when the road closes.
-   Roads that cut places off come first.                                  */
-function criticalRoads(n, edges, dist, station) {
-  const rows = edges.map((edge) => {
-    const without = floydWarshall(n, edges.filter((e) => e !== edge)).dist;
+   Roads that cut places off come first. A road that serves a single place
+   on a map with junctions is just its driveway, so it is left out.        */
+function criticalRoads(n, edges, dist, station, sources) {
+  const p = sources.length;
+  const hasJunctions = p < n;
+  const rows = [];
+  for (const edge of edges) {
+    const without = placeTimes(n, edges, sources, edge);
     let added = 0;
     let cut = 0;
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
+    const lost = new Array(p).fill(0);
+    for (let i = 0; i < p; i++) {
+      for (let j = 0; j < p; j++) {
         if (dist[i][j] === Infinity) continue;
-        if (without[i][j] === Infinity) cut++;
+        if (without[i][j] === Infinity) { cut++; lost[i]++; lost[j]++; }
         else added += without[i][j] - dist[i][j];
       }
     }
-    return { roadId: edge.roadId, added, cut, worst: coverage(without, [station]).worst };
-  });
+    if (hasJunctions && cut && lost.some((x) => x === cut)) continue;
+    rows.push({ roadId: edge.roadId, added, cut, worst: coverage(without, [station]).worst });
+  }
   return rows.sort((a, b) => b.cut - a.cut || b.added - a.added);
 }
 
 function computePlan() {
   const n = state.places.length;
-  if (n < 2) { state.plan = null; return; }
-  let station = state.places.findIndex((p) => p.id === state.stationId);
+  const sources = placeIndices();
+  if (sources.length < 2) { state.plan = null; return; }
+  const spots = sources.map((i) => state.places[i]);
+  let station = spots.findIndex((p) => p.id === state.stationId);
   if (station < 0) {
-    station = Math.max(0, state.places.findIndex((p) => /medical/i.test(p.name)));
-    state.stationId = state.places[station].id;
+    station = Math.max(0, spots.findIndex((p) => /medical/i.test(p.name)));
+    state.stationId = spots[station].id;
   }
   const edges = activeEdges(state.scenario);
-  const { dist } = floydWarshall(n, edges);
-  const k = Math.min(state.stationCount, n);
-  const small = n <= PLAN_LIMIT;
+  const all = floydWarshall(n, edges).dist;
+  const dist = sources.map((i) => sources.map((j) => all[i][j]));
+  const k = Math.min(state.stationCount, spots.length);
+  const small = spots.length <= PLAN_LIMIT;
+  // Solve on place numbers, then report map indices.
+  const onMap = (c) => ({ ...c, stations: c.stations.map((i) => sources[i]), worstAt: sources[c.worstAt] });
   state.plan = {
-    now: coverage(dist, [station]),
-    greedy: greedyStations(dist, station, k),
-    exact: small ? exactStations(dist, k) : null,
-    critical: small ? criticalRoads(n, edges, dist, station).slice(0, 5) : null,
+    now: onMap(coverage(dist, [station])),
+    greedy: onMap(greedyStations(dist, station, k)),
+    keep: small && k > 1 ? onMap(exactStations(dist, k, [station])) : null,
+    exact: small ? onMap(exactStations(dist, k)) : null,
+    critical: small && edges.length <= CRITICAL_LIMIT
+      ? criticalRoads(n, edges, dist, station, sources).slice(0, 5) : null,
     twoWay: edges.every((e) => !e.oneway),
   };
+}
+
+/* Name a road by its street name and the nearest named places. */
+function nearestPlace(p) {
+  if (isPlace(p)) return displayName(p);
+  let best = null;
+  let bestD = Infinity;
+  for (const q of state.places) {
+    if (!isPlace(q)) continue;
+    const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+    if (d < bestD) { bestD = d; best = q; }
+  }
+  return best ? displayName(best) : 'junction';
+}
+
+function roadLabel(road) {
+  const a = getPlace(road.a);
+  const b = getPlace(road.b);
+  if (isPlace(a) && isPlace(b)) return `${displayName(a)} ${road.oneway ? '→' : '–'} ${displayName(b)}`;
+  const na = nearestPlace(a);
+  const nb = nearestPlace(b);
+  return `${road.name || 'Campus road'}, ${na === nb ? 'near ' + na : na + ' – ' + nb}`;
 }
 
 function renderPlan() {
@@ -721,6 +826,7 @@ function renderPlan() {
     btn.setAttribute('aria-pressed', String(on));
   });
   els.stationSelect.innerHTML = state.places
+    .filter(isPlace)
     .map((p) => `<option value="${esc(p.id)}">${esc(displayName(p))}</option>`)
     .join('');
   els.stationSelect.value = state.stationId || '';
@@ -732,7 +838,7 @@ function renderPlan() {
     return;
   }
 
-  const mins = (v) => (Number.isFinite(v) ? `${v} min` : 'not reachable');
+  const mins = (v) => (Number.isFinite(v) ? formatTime(v) : 'not reachable');
   const card = (title, c, cls) => `<div class="algo-row ${cls}">
     <div class="algo-main">
       <span class="algo-badge">${title}</span>
@@ -741,28 +847,29 @@ function renderPlan() {
     </div>
     <div class="algo-nums">
       <span class="algo-ms plan-worst">${mins(c.worst)}</span>
-      <span class="algo-big-o">${Number.isFinite(c.avg) ? 'average ' + c.avg.toFixed(1) : 'some places cut off'}</span>
+      <span class="algo-big-o">${Number.isFinite(c.avg) ? 'average ' + formatTime(c.avg, false) : 'some places cut off'}</span>
     </div>
   </div>`;
 
   let html = '<div class="algo-stack">' + card('Today', plan.now, '');
-  if (plan.exact) html += card('Best possible (exact search)', plan.exact, 'is-best');
+  if (plan.keep) html += card('Keep today, add the best', plan.keep, 'is-best');
+  if (plan.exact) html += card('Best from scratch (exact search)', plan.exact, plan.keep ? '' : 'is-best');
   if (plan.greedy.stations.length > 1) html += card('Greedy: keep today, add farthest', plan.greedy, '');
   html += '</div>';
 
   if (plan.critical) {
     const rows = plan.critical.map((c) => {
       const road = getRoad(c.roadId);
-      const label = `${displayName(getPlace(road.a))} ${road.oneway ? '→' : '–'} ${displayName(getPlace(road.b))}`;
+      const label = roadLabel(road);
       return `<tr>
         <td title="${esc(label)}">${esc(label)}</td>
-        <td>${c.cut ? `${c.cut} pairs cut` : `+${c.added} min`}</td>
-        <td>${Number.isFinite(c.worst) ? c.worst + ' min' : 'cut off'}</td>
+        <td>${c.cut ? `${c.cut} trips cut` : `+${formatTime(c.added, false)}`}</td>
+        <td>${Number.isFinite(c.worst) ? formatTime(c.worst, false) : 'cut off'}</td>
       </tr>`;
     }).join('');
     html += `<div class="section-head lab-matrix-head">
         <h2>Most critical roads</h2>
-        <p>Each open road is closed in turn and every pair is solved again.</p>
+        <p>Each open road is closed in turn and every trip is solved again. Times are minutes.</p>
       </div>
       <div class="matrix-wrap"><table class="bench plan-roads">
         <thead><tr><th scope="col">If this road closes</th><th scope="col">All trips</th><th scope="col">Worst from today</th></tr></thead>
@@ -771,7 +878,7 @@ function renderPlan() {
   }
   els.planMount.innerHTML = html;
 
-  let note = 'Times are one-way travel from a station to each place. ';
+  let note = 'Times are one-way driving from a station to each place. ';
   if (!plan.exact) note += `This map has more than ${PLAN_LIMIT} places, so only the greedy method runs. `;
   note += plan.twoWay
     ? 'Choosing the best k places is NP-hard when k is part of the input. Greedy is never worse than twice the best when all roads are two-way, as here.'
@@ -930,6 +1037,9 @@ function traceChips(indices) {
     .join('');
 }
 
+/* Traces show the raw numbers the algorithm adds, in the unit of the map. */
+function unitWord() { return state.unit === 's' ? 's' : 'min'; }
+
 function traceDist(d) {
   return d === Infinity ? '∞' : String(d);
 }
@@ -1066,7 +1176,7 @@ function traceFw(n, edges, source, target) {
         if (through < dist[i][j]) {
           const old = dist[i][j];
           const via = `${dist[i][k]} + ${dist[k][j]}`;
-          changed.push(`<li>${esc(tracePlaceName(i))} → ${esc(tracePlaceName(j))}: ${traceDist(old)} → <strong>${traceDist(through)}</strong> min (${via})</li>`);
+          changed.push(`<li>${esc(tracePlaceName(i))} → ${esc(tracePlaceName(j))}: ${traceDist(old)} → <strong>${traceDist(through)}</strong> ${unitWord()} (${via})</li>`);
           dist[i][j] = through;
           next[i][j] = next[i][k];
           updates++;
@@ -1089,7 +1199,7 @@ function traceFw(n, edges, source, target) {
   if (!path) {
     finalHtml = `<p>No open route from ${esc(tracePlaceName(source))} to ${esc(tracePlaceName(target))}.</p>`;
   } else {
-    finalHtml = `<p>Fastest time from ${esc(tracePlaceName(source))} to ${esc(tracePlaceName(target))}: <strong>${traceDist(dist[source][target])} min</strong>.</p>
+    finalHtml = `<p>Fastest time from ${esc(tracePlaceName(source))} to ${esc(tracePlaceName(target))}: <strong>${formatTime(dist[source][target])}</strong>.</p>
       <p>Path: ${traceChips(path)}</p>
       <p class="trace-dim">Each k compares every pair (i, j) where i can reach k. One check adds dist[i][k] + dist[k][j] and compares it with dist[i][j].</p>`;
   }
@@ -1157,7 +1267,7 @@ function traceJohnson(n, edges, source, target) {
   if (dir.length === 0) {
     reweightBody = '<p>There are no open roads, so there is nothing to reweight. Dijkstra from the start finds no other place.</p>';
   } else {
-    reweightBody = `<p>New time = old time + h[from] − h[to]. Reweighted times run from ${minW} to ${maxW} min, so none is negative and Dijkstra can run.</p>${
+    reweightBody = `<p>New time = old time + h[from] − h[to]. Reweighted times run from ${minW} to ${maxW} ${unitWord()}, so none is negative and Dijkstra can run.</p>${
       allZero ? '<p class="trace-dim">Every h is 0, so each road keeps its time. In this app all road times are positive, so reweighting changes nothing.</p>' : ''
     }`;
   }
@@ -1188,7 +1298,7 @@ function traceJohnson(n, edges, source, target) {
       checks++;
       const nd = du + w;
       if (nd < d[v]) {
-        shorter.push(`<li>${esc(tracePlaceName(v))}: ${traceDist(d[v])} → <strong>${nd}</strong> min (from ${esc(tracePlaceName(u))}, road ${w})</li>`);
+        shorter.push(`<li>${esc(tracePlaceName(v))}: ${traceDist(d[v])} → <strong>${nd}</strong> ${unitWord()} (from ${esc(tracePlaceName(u))}, road ${w})</li>`);
         d[v] = nd;
         prev[v] = u;
         updates++;
@@ -1200,7 +1310,7 @@ function traceJohnson(n, edges, source, target) {
         ? `<p>Shorter times found (${shorter.length}):</p><ul>${shorter.join('')}</ul>`
         : `<p>No shorter time found from ${esc(tracePlaceName(u))}.</p>`
     }`;
-    steps.push({ title: `Dijkstra: settle ${tracePlaceName(u)} at ${du} min`, html: body, checks, updates });
+    steps.push({ title: `Dijkstra: settle ${tracePlaceName(u)} at ${du} ${unitWord()}`, html: body, checks, updates });
   }
 
   let finalHtml;
@@ -1216,7 +1326,7 @@ function traceJohnson(n, edges, source, target) {
     }
     path.push(source);
     path.reverse();
-    finalHtml = `<p>Convert back to real minutes: d = d′ − h[from] + h[to] = ${d[target]} − ${h[source]} + ${h[target]} = <strong>${d[target] - h[source] + h[target]} min</strong>.</p>
+    finalHtml = `<p>Convert back to real minutes: d = d′ − h[from] + h[to] = ${d[target]} − ${h[source]} + ${h[target]} = <strong>${d[target] - h[source] + h[target]} ${unitWord()}</strong>.</p>
       <p>Path: ${traceChips(path)}</p>`;
   }
   steps.push({
@@ -1282,10 +1392,11 @@ function renderTrace() {
 /* ---------------- Rendering: sidebar ---------------- */
 
 function ensureEndpoints() {
-  const ids = new Set(state.places.map((p) => p.id));
-  if (!ids.has(state.fromId)) state.fromId = state.places[0] ? state.places[0].id : null;
+  const spots = state.places.filter(isPlace);
+  const ids = new Set(spots.map((p) => p.id));
+  if (!ids.has(state.fromId)) state.fromId = spots[0] ? spots[0].id : null;
   if (!ids.has(state.toId)) {
-    const other = state.places.find((p) => p.id !== state.fromId);
+    const other = spots.find((p) => p.id !== state.fromId);
     state.toId = other ? other.id : state.fromId;
   }
 }
@@ -1300,6 +1411,7 @@ function renderSelects() {
     return;
   }
   const options = state.places
+    .filter(isPlace)
     .map((p) => `<option value="${esc(p.id)}">${esc(displayName(p))}</option>`)
     .join('');
   els.fromSelect.innerHTML = options;
@@ -1338,7 +1450,9 @@ function renderScenario() {
 
 function renderMapStat() {
   const open = state.roads.filter((r) => effectiveCost(r, state.scenario, state.time) !== null).length;
-  els.mapStat.textContent = `${state.places.length} place${state.places.length === 1 ? '' : 's'} · ${open} road${open === 1 ? '' : 's'} open · ${formatHour(state.time)}`;
+  const count = placeIndices().length;
+  const crossings = state.places.length - count;
+  els.mapStat.textContent = `${count} place${count === 1 ? '' : 's'}${crossings ? ` · ${crossings} junctions` : ''} · ${open} road${open === 1 ? '' : 's'} open · ${formatHour(state.time)}`;
 }
 
 function renderTime() {
@@ -1350,7 +1464,9 @@ function renderTime() {
 }
 
 function renderModeButtons() {
+  const junctions = state.places.some((p) => !isPlace(p));
   els.modeBtns.forEach((btn) => {
+    if (btn.dataset.mode === 'stops') btn.textContent = junctions ? 'Fewest road segments' : 'Fewest stops';
     const active = btn.dataset.mode === state.mode;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', String(active));
@@ -1388,14 +1504,31 @@ function renderRouteBoard() {
     return;
   }
 
-  const stops = r.path.map((id, i) => {
+  // On a map with junctions, list the places passed and each street used.
+  const rows = [];
+  let street = null;
+  r.path.forEach((id, i) => {
     const p = getPlace(id);
-    const name = p ? displayName(p) : 'Unknown place';
+    if (i > 0 && (!isPlace(p) || !isPlace(getPlace(r.path[i - 1])))) {
+      const name = getRoad(r.edgeIds[i - 1]).name || 'Campus road';
+      if (name !== street) rows.push({ i, label: 'via ' + name, via: true });
+      else if (rows[rows.length - 1].via) rows[rows.length - 1].i = i;
+      street = name;
+    }
+    if (!p || isPlace(p)) {
+      rows.push({ i, label: p ? displayName(p) : 'Unknown place' });
+      street = null;
+    }
+  });
+  const segments = r.path.length - 1;
+  const hasJunctions = state.places.some((p) => !isPlace(p));
+
+  const stops = rows.map(({ i, label: name, via }) => {
     const cum = r.cumTimes[i];
-    return `<li class="route-stop">
+    return `<li class="route-stop${via ? ' is-via' : ''}">
       <span class="route-dot" aria-hidden="true"></span>
       <span class="route-name">${esc(name)}</span>
-      <span class="route-cum">${i === 0 ? 'start' : cum + ' min'}</span>
+      <span class="route-cum">${i === 0 ? 'start' : via ? '' : formatTime(cum)}</span>
     </li>`;
   }).join('');
 
@@ -1403,10 +1536,10 @@ function renderRouteBoard() {
 
   mount.innerHTML = `<div class="result-board">
     <div class="result-top">
-      <p class="result-time"><span class="result-number">${r.totalTime}</span><span class="result-unit">min</span></p>
+      <p class="result-time"><span class="result-number">${formatTime(r.totalTime, false)}</span><span class="result-unit">min</span></p>
       <div class="result-chips">
         <span class="chip">${esc(r.algo)}</span>
-        <span class="chip chip-quiet">${r.stops} stops</span>
+        <span class="chip chip-quiet">${hasJunctions ? segments + ' segments' : r.stops + ' stops'}</span>
       </div>
     </div>
     <ol class="route-list">${stops}</ol>
@@ -1446,29 +1579,30 @@ function renderLabPanel() {
     : 'Negative-weight check failed on the lecture graph.';
 
   const pairs = lab.n * lab.n;
+  const shown = placeIndices();
   els.labVerify.className = 'verify' + (lab.agree ? '' : ' is-bad');
   els.labVerify.innerHTML = lab.agree
-    ? `<span class="verify-dot"></span><span>Floyd–Warshall and Johnson agree on all ${pairs} place pairs with ${lab.m} open road${lab.m === 1 ? '' : 's'}.</span>`
+    ? `<span class="verify-dot"></span><span>Floyd–Warshall and Johnson agree on all ${pairs} ${shown.length < lab.n ? 'pairs of places and junctions' : 'place pairs'} with ${lab.m} open road${lab.m === 1 ? '' : 's'}.</span>`
     : `<span class="verify-dot"></span><span>Floyd–Warshall and Johnson returned different distances. Check the map for a closed or missing road.</span>`;
 
   let head = '<tr><th scope="col">From \\ To</th>';
-  for (const p of state.places) {
+  for (const p of shown.map((i) => state.places[i])) {
     head += `<th scope="col" title="${esc(displayName(p))}">${esc(shortName(displayName(p)))}</th>`;
   }
   head += '</tr>';
 
   let body = '';
-  for (let i = 0; i < lab.n; i++) {
+  for (const i of shown) {
     const p = state.places[i];
     body += `<tr><th scope="row" title="${esc(displayName(p))}">${esc(shortName(displayName(p)))}</th>`;
-    for (let j = 0; j < lab.n; j++) {
+    for (const j of shown) {
       const d = lab.fw[i][j];
       if (i === j) {
         body += '<td class="is-self">0</td>';
       } else if (!Number.isFinite(d)) {
         body += '<td class="is-inf" title="No open route">—</td>';
       } else {
-        body += `<td>${Math.round(d * 10) / 10}</td>`;
+        body += `<td>${formatTime(d, false)}</td>`;
       }
     }
     body += '</tr>';
@@ -1493,7 +1627,7 @@ function pillWidth(text) {
 function renderMap() {
   const byId = new Map(state.places.map((p) => [p.id, p]));
   const plan = state.tab === 'plan' ? state.plan : null;
-  const stations = new Set(plan ? (plan.exact || plan.greedy).stations.map((i) => state.places[i].id) : []);
+  const stations = new Set(plan ? (plan.keep || plan.exact || plan.greedy).stations.map((i) => state.places[i].id) : []);
   const criticalId = plan && plan.critical && plan.critical[0] ? plan.critical[0].roadId : null;
   const route = !plan && state.route && state.route.kind === 'ok' ? state.route : null;
   const routeEdges = new Set(route ? route.edgeIds : []);
@@ -1501,6 +1635,11 @@ function renderMap() {
   const routeStart = routePath.length > 1 ? routePath[0] : null;
   const routeEnd = routePath.length > 1 ? routePath[routePath.length - 1] : null;
 
+  const detailed = state.places.some((p) => !isPlace(p));
+  els.mapFrame.classList.toggle('is-detailed', detailed);
+  els.demoBackdrop.toggleAttribute('hidden', state.backdrop !== 'demo');
+  els.nustBackdrop.toggleAttribute('hidden', state.backdrop !== 'nust');
+  els.mapCredit.hidden = state.backdrop !== 'nust';
   let baseEdges = '';
   let routeOverlay = '';
   let labels = '';
@@ -1517,28 +1656,35 @@ function renderMap() {
     const isSelected = state.selected && state.selected.type === 'road' && state.selected.id === road.id;
 
     const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (road.id === criticalId ? ' is-critical' : '') + (isSelected ? ' is-selected' : '');
-    const coords = `x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"`;
+    const points = road.path || [[a.x, a.y], [b.x, b.y]];
+    const coords = `points="${points.map((q) => q.join(',')).join(' ')}"`;
 
-    baseEdges += `<line class="road-casing" ${coords} />`;
-    baseEdges += `<line class="${lineClass}" ${coords} />`;
-    baseEdges += `<line class="road-hit" data-edge-id="${road.id}" ${coords} />`;
+    baseEdges += `<polyline class="road-casing" ${coords} />`;
+    baseEdges += `<polyline class="${lineClass}" ${coords} />`;
+    baseEdges += `<polyline class="road-hit" data-edge-id="${road.id}" ${coords} />`;
 
     if (road.oneway) {
-      const ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-      const ax = a.x + (b.x - a.x) * 0.72;
-      const ay = a.y + (b.y - a.y) * 0.72;
+      // Put the arrow on the middle piece of the road's real shape.
+      const m = Math.floor((points.length - 1) / 2);
+      const [px, py] = points[m];
+      const [qx, qy] = points[m + 1];
+      const ang = (Math.atan2(qy - py, qx - px) * 180) / Math.PI;
+      const ax = px + (qx - px) * (road.path ? 0.5 : 0.72);
+      const ay = py + (qy - py) * (road.path ? 0.5 : 0.72);
       const arrowClass = 'road-arrow' + (isClosed ? ' is-closed' : '') + (isSelected ? ' is-selected' : '');
-      baseEdges += `<polygon class="${arrowClass}" points="-6,-5 7,0 -6,5" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)})" />`;
+      baseEdges += `<polygon class="${arrowClass}" points="-6,-5 7,0 -6,5" transform="translate(${ax.toFixed(1)} ${ay.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${detailed ? 0.55 : 1})" />`;
     }
 
     if (onRoute) {
-      routeOverlay += `<line class="route-under" ${coords} />`;
-      routeOverlay += `<line class="route-line" ${coords} />`;
+      routeOverlay += `<polyline class="route-under" ${coords} />`;
+      routeOverlay += `<polyline class="route-line" ${coords} />`;
     }
 
+    // Real maps have too many short roads for a time label on each one.
+    if (detailed && !isSelected) continue;
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;
-    const text = isClosed ? 'closed' : `${cost} min`;
+    const text = isClosed ? 'closed' : formatTime(cost);
     const w = pillWidth(text);
     const pillClass = 'edge-pill' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (onRoute ? ' on-route' : '') + (isSelected ? ' is-selected' : '');
     labels += `<g class="${pillClass}" aria-hidden="true">
@@ -1548,7 +1694,15 @@ function renderMap() {
   }
 
   let nodes = '';
+  if (detailed) {
+    for (const p of state.places) {
+      if (isPlace(p)) continue;
+      const on = (state.selected && state.selected.id === p.id) || state.pendingRoadFrom === p.id;
+      nodes += `<circle class="junction${on ? ' is-selected' : ''}" data-node-id="${p.id}" cx="${p.x}" cy="${p.y}" r="${on ? 5 : 2.2}" />`;
+    }
+  }
   for (const place of state.places) {
+    if (!isPlace(place)) continue;
     const name = displayName(place);
     const isSelected = state.selected && state.selected.type === 'place' && state.selected.id === place.id;
     const isPending = state.pendingRoadFrom === place.id;
@@ -1558,7 +1712,7 @@ function renderMap() {
 
     let fill = '#16303B';
     let stroke = '#FFFFFF';
-    let radius = 10.5;
+    let radius = detailed ? 6.5 : 10.5;
     let letter = '';
     if (isStart) {
       fill = '#176B87';
@@ -1589,7 +1743,7 @@ function renderMap() {
       ${halo}
       <circle class="node-dot" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="3" />
       ${letterEl}
-      <g transform="translate(0 ${radius + 18})">
+      <g transform="translate(${place.lx || 0} ${place.ly ? place.ly : radius + 18})">
         <rect class="node-tag-bg" x="${(-tagW / 2).toFixed(1)}" y="-11" width="${tagW.toFixed(1)}" height="22" rx="6" />
         <text class="node-tag-text" y="4">${esc(name)}</text>
       </g>
@@ -1674,7 +1828,7 @@ function renderInspector() {
           const otherId = r.a === place.id ? r.b : r.a;
           const other = getPlace(otherId);
           const cost = effectiveCost(r, state.scenario, state.time);
-          const meta = cost === null ? 'closed now' : `${cost} min`;
+          const meta = cost === null ? 'closed now' : formatTime(cost);
           return `<button class="insp-road" type="button" data-action="select-road" data-road-id="${r.id}">
             <span>${esc(other ? displayName(other) : 'Missing place')}</span>
             <span class="insp-road-meta">${esc(meta)}</span>
@@ -1704,14 +1858,14 @@ function renderInspector() {
     const a = getPlace(road.a);
     const b = getPlace(road.b);
     const cost = effectiveCost(road, state.scenario, state.time);
-    const effectiveText = cost === null ? 'closed' : `${cost} min`;
+    const effectiveText = cost === null ? 'closed' : formatTime(cost);
     els.inspector.innerHTML = `<div class="insp-head">
         <span class="insp-kind">Road</span>
         <button class="insp-close" type="button" data-action="close" aria-label="Close road details">×</button>
       </div>
       <p class="insp-title">${esc(a ? displayName(a) : '?')} ${road.oneway ? '→' : '↔'} ${esc(b ? displayName(b) : '?')}</p>
-      <label class="insp-label" for="roadBase">Base time (minutes)</label>
-      <input class="insp-input" id="roadBase" data-field="roadBase" type="number" inputmode="numeric" min="1" max="120" step="1" value="${road.base}" />
+      <label class="insp-label" for="roadBase">Base time (${state.unit === 's' ? 'seconds' : 'minutes'})</label>
+      <input class="insp-input" id="roadBase" data-field="roadBase" type="number" inputmode="numeric" min="1" max="3600" step="1" value="${road.base}" />
       <p class="insp-help">In ${esc(SCENARIO_INFO[state.scenario].name)}: <strong id="inspEffective">${esc(effectiveText)}</strong></p>
       <div class="insp-checks">
         <label class="check">
@@ -1811,7 +1965,7 @@ function tryAddRoad(secondId) {
     refresh({ inspector: true });
     return;
   }
-  const road = { id: 'r' + state.uidRoad++, a: firstId, b: secondId, base: 5, rush: false, closed: false, oneway: false };
+  const road = { id: 'r' + state.uidRoad++, a: firstId, b: secondId, base: state.unit === 's' ? 30 : 5, rush: false, closed: false, oneway: false };
   state.roads.push(road);
   state.selected = { type: 'road', id: road.id };
   refresh({ inspector: true });
@@ -1842,7 +1996,10 @@ function deleteRoad(id) {
 function saveMap() {
   const data = {
     app: 'Campus Compass',
-    version: 1,
+    version: 2,
+    title: state.title,
+    unit: state.unit,
+    backdrop: state.backdrop,
     savedAt: new Date().toISOString(),
     scenario: state.scenario,
     time: state.time,
@@ -1860,6 +2017,12 @@ function saveMap() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/* A road may carry its real shape: a list of at least two [x, y] points. */
+function isPath(path) {
+  return Array.isArray(path) && path.length > 1
+    && path.every((q) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite));
 }
 
 function parseMapData(obj) {
@@ -1887,8 +2050,12 @@ function parseMapData(obj) {
       name: typeof p.name === 'string' ? p.name.slice(0, 28) : 'Unnamed place',
       x: clamp(x, 46, 954),
       y: clamp(y, 46, 636),
+      ...(p.kind === 'junction' ? { kind: 'junction' } : {}),
+      ...(Number.isFinite(p.lx) ? { lx: p.lx } : {}),
+      ...(Number.isFinite(p.ly) ? { ly: p.ly } : {}),
     });
   }
+  if (places.filter(isPlace).length < 2) return { error: 'A map needs at least 2 places that are not junctions.' };
 
   const roads = [];
   const roadIds = new Set();
@@ -1905,10 +2072,12 @@ function parseMapData(obj) {
       id,
       a: r.a,
       b: r.b,
-      base: clamp(Math.round(base), 1, 120),
+      base: clamp(Math.round(base), 1, 3600),
       rush: !!r.rush,
       closed: !!r.closed,
       oneway: !!r.oneway,
+      ...(typeof r.name === 'string' && r.name ? { name: r.name.slice(0, 40) } : {}),
+      ...(isPath(r.path) ? { path: r.path } : {}),
     });
   }
 
@@ -1917,12 +2086,21 @@ function parseMapData(obj) {
   const time = Number.isFinite(timeNum) ? clamp(Math.round(timeNum), 0, 23) : 10;
   const fromId = typeof obj.fromId === 'string' && ids.has(obj.fromId) ? obj.fromId : null;
   const toId = typeof obj.toId === 'string' && ids.has(obj.toId) ? obj.toId : null;
-  return { places, roads, scenario, time, fromId, toId };
+  return {
+    places, roads, scenario, time, fromId, toId,
+    title: typeof obj.title === 'string' ? obj.title.slice(0, 60) : 'Loaded map',
+    unit: obj.unit === 's' ? 's' : 'min',
+    backdrop: ['demo', 'nust'].includes(obj.backdrop) ? obj.backdrop : 'none',
+  };
 }
 
 function applyLoadedMap(data) {
   state.places = data.places;
   state.roads = data.roads;
+  state.title = data.title;
+  state.unit = data.unit;
+  state.backdrop = data.backdrop;
+  state.stationId = null;
   state.scenario = data.scenario;
   state.time = data.time;
   state.fromId = data.fromId;
@@ -2043,6 +2221,10 @@ els.svg.addEventListener('pointermove', (evt) => {
   if (!place) return;
   place.x = clamp(p.x + drag.dx, 46, 954);
   place.y = clamp(p.y + drag.dy, 46, 636);
+  // The real road shape no longer fits once an end has moved.
+  for (const r of state.roads) {
+    if (r.path && (r.a === place.id || r.b === place.id)) delete r.path;
+  }
   drag.moved = true;
   renderMap();
 });
@@ -2129,12 +2311,12 @@ els.inspector.addEventListener('input', (evt) => {
     if (!road) return;
     const v = parseInt(evt.target.value, 10);
     if (Number.isFinite(v) && v >= 1) {
-      road.base = clamp(v, 1, 120);
+      road.base = clamp(v, 1, 3600);
       refresh();
       const eff = document.getElementById('inspEffective');
       if (eff) {
         const cost = effectiveCost(road, state.scenario, state.time);
-        eff.textContent = cost === null ? 'closed' : `${cost} min`;
+        eff.textContent = cost === null ? 'closed' : formatTime(cost);
       }
     }
   }
@@ -2148,13 +2330,13 @@ els.inspector.addEventListener('change', (evt) => {
     const road = getRoad(state.selected.id);
     if (!road) return;
     const v = parseInt(evt.target.value, 10);
-    road.base = clamp(Number.isFinite(v) ? v : 1, 1, 120);
+    road.base = clamp(Number.isFinite(v) ? v : 1, 1, 3600);
     evt.target.value = road.base;
     refresh();
     const eff = document.getElementById('inspEffective');
     if (eff) {
       const cost = effectiveCost(road, state.scenario, state.time);
-      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+      eff.textContent = cost === null ? 'closed' : formatTime(cost);
     }
     return;
   }
@@ -2175,7 +2357,7 @@ els.inspector.addEventListener('change', (evt) => {
     const eff = document.getElementById('inspEffective');
     if (eff) {
       const cost = effectiveCost(road, state.scenario, state.time);
-      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+      eff.textContent = cost === null ? 'closed' : formatTime(cost);
     }
     return;
   }
@@ -2188,7 +2370,7 @@ els.inspector.addEventListener('change', (evt) => {
     const eff = document.getElementById('inspEffective');
     if (eff) {
       const cost = effectiveCost(road, state.scenario, state.time);
-      eff.textContent = cost === null ? 'closed' : `${cost} min`;
+      eff.textContent = cost === null ? 'closed' : formatTime(cost);
     }
   }
 });
@@ -2320,6 +2502,12 @@ els.sampleBtn.addEventListener('click', () => {
   if (!data.error) applyLoadedMap(data);
 });
 
+els.demoBtn.addEventListener('click', () => {
+  const tab = state.tab;
+  state = Object.assign(demoState(), { tab, bench: state.bench });
+  refresh({ selects: true, inspector: true });
+});
+
 els.resetBtn.addEventListener('click', () => {
   state = freshState();
   syncTabs();
@@ -2348,6 +2536,13 @@ els.tabBtns.forEach((btn) => {
 });
 
 /* ---------------- Start ---------------- */
+
+if (typeof NUST_MAP !== 'undefined') {
+  const shape = (pts) => pts.map((q) => q.join(',')).join(' ');
+  els.nustBackdrop.innerHTML = `<polygon class="campus-area" points="${shape(NUST_MAP.outline)}" />`
+    + NUST_MAP.buildings.map((b) => `<polygon class="campus-building" points="${shape(b)}" />`).join('');
+}
+state = freshState();
 
 syncTabs();
 refresh({ selects: true, inspector: true });

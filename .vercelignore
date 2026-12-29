@@ -1,4 +1,4 @@
-# Deploy only the static web app: index.html, app.js, styles.css.
+# Deploy only the static web app: index.html, app.js, nust-map.js, styles.css.
 Campus-Compass.zip
 Campus-Compass-Slides.pdf
 slides.html
