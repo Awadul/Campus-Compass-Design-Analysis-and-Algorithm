@@ -6,7 +6,10 @@
    - BFS: fewest stops (ignores minutes), O(V + E)
    - Floyd–Warshall: all-pairs shortest paths, O(V^3)
    - Johnson: Bellman–Ford reweighting + Dijkstra from each
-     place, O(V^2 log V + V*E)
+     place, O(V*E log V) with the binary heap used here
+     (a Fibonacci heap would give O(V^2 log V + V*E))
+   - Emergency planner: k-centre on the all-pairs table, exact
+     search and a greedy 2-approximation, plus critical roads
    ============================================================ */
 
 /* ---------------- Default map data ---------------- */
@@ -75,6 +78,9 @@ function freshState() {
     bench: null,
     traceAlgo: 'bfs',     // 'bfs' | 'fw' | 'johnson'
     traceStep: 0,
+    stationId: 'p10',     // where the ambulance waits today
+    stationCount: 1,      // how many stations to place, 1-3
+    plan: null,
     uidPlace: 12,
     uidRoad: 20,
   };
@@ -93,6 +99,12 @@ const els = {
   tabBtns: Array.from(document.querySelectorAll('.tab')),
   panelPlanner: document.getElementById('panel-planner'),
   panelLab: document.getElementById('panel-lab'),
+  panelPlan: document.getElementById('panel-plan'),
+  stationSelect: document.getElementById('stationSelect'),
+  countBtns: Array.from(document.querySelectorAll('.count-btn')),
+  planMount: document.getElementById('planMount'),
+  planNote: document.getElementById('planNote'),
+  labNegative: document.getElementById('labNegative'),
   scenarioGrid: document.getElementById('scenarioGrid'),
   scenarioNote: document.getElementById('scenarioNote'),
   fromSelect: document.getElementById('fromSelect'),
@@ -420,12 +432,15 @@ function solvePath(mode, scenario, source, target, time = state.time) {
     distTotal = dist[source][target];
   }
 
-  // Map pairs of consecutive places to their cheapest open road.
+  // Map each direction of travel to its cheapest open road.
   const edgeMap = new Map();
-  for (const e of edges) {
-    const key = e.u < e.v ? `${e.u}-${e.v}` : `${e.v}-${e.u}`;
+  const offer = (key, e) => {
     const existing = edgeMap.get(key);
     if (!existing || e.cost < existing.cost) edgeMap.set(key, e);
+  };
+  for (const e of edges) {
+    offer(`${e.u}-${e.v}`, e);
+    if (!e.oneway) offer(`${e.v}-${e.u}`, e);
   }
 
   const edgeIds = [];
@@ -434,8 +449,7 @@ function solvePath(mode, scenario, source, target, time = state.time) {
   for (let i = 0; i < pathIdx.length - 1; i++) {
     const a = pathIdx[i];
     const b = pathIdx[i + 1];
-    const key = a < b ? `${a}-${b}` : `${b}-${a}`;
-    const e = edgeMap.get(key);
+    const e = edgeMap.get(`${a}-${b}`);
     if (!e) return { reachable: false };
     edgeIds.push(e.roadId);
     running += e.cost;
@@ -507,7 +521,7 @@ function computeRoute() {
       : 'Rain adds time to every road, but this route is still the best choice.';
   } else if (tf > 1) {
     why = changed
-      ? 'Busy roads at this hour changed the best route.'
+      ? 'Traffic slows every road equally. Rounding to whole minutes moved a near-tie to another route.'
       : `At ${formatHour(state.time)} traffic adds time to every road, but this route is still the best choice.`;
   } else if (tf < 1) {
     why = 'Traffic is light at this hour, so every road is faster.';
@@ -538,13 +552,15 @@ function computeLab() {
     return;
   }
 
-  // Warm up all three once so the timings exclude engine start-up.
-  for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
-  floydWarshall(n, edges);
-  johnson(n, edges);
-
-  // Average over 10 runs to smooth out timer noise on small maps.
-  const RUNS = 10;
+  // Warm up once so the timings exclude engine start-up, then average 10 runs
+  // to smooth out timer noise. Large maps run once so the page stays responsive.
+  const large = n > 150;
+  if (!large) {
+    for (let s = 0; s < n; s++) bfsPrev(n, edges, s);
+    floydWarshall(n, edges);
+    johnson(n, edges);
+  }
+  const RUNS = large ? 1 : 10;
 
   let bfsTotal = 0;
   for (let run = 0; run < RUNS; run++) {
@@ -587,6 +603,180 @@ function computeLab() {
   }
 
   state.lab = { n, m: edges.length, bfsMs, fwMs, jhMs, fw: fw.dist, agree };
+}
+
+/* The 5-vertex graph from the Week 8 lecture (CLRS ch. 25). It has two
+   negative arcs and no negative cycle, so Johnson's reweighting matters. */
+const LECTURE_ARCS = [
+  [0, 1, 3], [0, 2, 8], [0, 4, -4], [1, 3, 1], [1, 4, 7],
+  [2, 1, 4], [3, 0, 2], [3, 2, -5], [4, 3, 6],
+];
+
+function negativeCheck() {
+  const edges = LECTURE_ARCS.map(([u, v, cost]) => ({ u, v, cost, oneway: true }));
+  const fw = floydWarshall(5, edges).dist;
+  const jh = johnson(5, edges);
+  return fw.every((row, i) => row.every((d, j) => d === jh[i][j]));
+}
+
+/* ---------------- Emergency planner ----------------
+   Question 1: where should ambulances wait so that the worst-off place is
+   reached as fast as possible? This is the k-centre problem on the
+   all-pairs table. Exact search tries every set of k places: O(C(n, k) * n * k).
+   The greedy method (Gonzalez) keeps today's station and repeatedly adds the
+   place that is farthest from every station: O(n * k). Its worst case is at
+   most twice the best possible when all roads are two-way.
+   Question 2: which road closure hurts most? Close each open road in turn
+   and solve all pairs again: O(E * V^3).                                    */
+
+const PLAN_LIMIT = 60; // larger maps use the greedy method only
+
+function coverage(dist, stations) {
+  let worst = 0;
+  let worstAt = stations[0];
+  let sum = 0;
+  for (let v = 0; v < dist.length; v++) {
+    let best = Infinity;
+    for (const s of stations) if (dist[s][v] < best) best = dist[s][v];
+    sum += best;
+    if (best > worst) { worst = best; worstAt = v; }
+  }
+  return { stations: stations.slice(), worst, worstAt, avg: sum / dist.length };
+}
+
+function exactStations(dist, k) {
+  const n = dist.length;
+  let best = null;
+  const pick = [];
+  const walk = (start) => {
+    if (pick.length === k) {
+      const c = coverage(dist, pick);
+      if (!best || c.worst < best.worst || (c.worst === best.worst && c.avg < best.avg)) best = c;
+      return;
+    }
+    for (let i = start; i < n; i++) {
+      pick.push(i);
+      walk(i + 1);
+      pick.pop();
+    }
+  };
+  walk(0);
+  return best;
+}
+
+function greedyStations(dist, first, k) {
+  const chosen = [first];
+  while (chosen.length < k) {
+    const c = coverage(dist, chosen);
+    if (chosen.includes(c.worstAt)) break;
+    chosen.push(c.worstAt);
+  }
+  return coverage(dist, chosen);
+}
+
+/* Rank roads by the travel time that all pairs lose when the road closes.
+   Roads that cut places off come first.                                  */
+function criticalRoads(n, edges, dist, station) {
+  const rows = edges.map((edge) => {
+    const without = floydWarshall(n, edges.filter((e) => e !== edge)).dist;
+    let added = 0;
+    let cut = 0;
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (dist[i][j] === Infinity) continue;
+        if (without[i][j] === Infinity) cut++;
+        else added += without[i][j] - dist[i][j];
+      }
+    }
+    return { roadId: edge.roadId, added, cut, worst: coverage(without, [station]).worst };
+  });
+  return rows.sort((a, b) => b.cut - a.cut || b.added - a.added);
+}
+
+function computePlan() {
+  const n = state.places.length;
+  if (n < 2) { state.plan = null; return; }
+  let station = state.places.findIndex((p) => p.id === state.stationId);
+  if (station < 0) {
+    station = Math.max(0, state.places.findIndex((p) => /medical/i.test(p.name)));
+    state.stationId = state.places[station].id;
+  }
+  const edges = activeEdges(state.scenario);
+  const { dist } = floydWarshall(n, edges);
+  const k = Math.min(state.stationCount, n);
+  const small = n <= PLAN_LIMIT;
+  state.plan = {
+    now: coverage(dist, [station]),
+    greedy: greedyStations(dist, station, k),
+    exact: small ? exactStations(dist, k) : null,
+    critical: small ? criticalRoads(n, edges, dist, station).slice(0, 5) : null,
+    twoWay: edges.every((e) => !e.oneway),
+  };
+}
+
+function renderPlan() {
+  els.countBtns.forEach((btn) => {
+    const on = Number(btn.dataset.count) === state.stationCount;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  els.stationSelect.innerHTML = state.places
+    .map((p) => `<option value="${esc(p.id)}">${esc(displayName(p))}</option>`)
+    .join('');
+  els.stationSelect.value = state.stationId || '';
+
+  const plan = state.plan;
+  if (!plan) {
+    els.planMount.innerHTML = '<p class="lab-note">Add at least two places to plan stations.</p>';
+    els.planNote.textContent = '';
+    return;
+  }
+
+  const mins = (v) => (Number.isFinite(v) ? `${v} min` : 'not reachable');
+  const card = (title, c, cls) => `<div class="algo-row ${cls}">
+    <div class="algo-main">
+      <span class="algo-badge">${title}</span>
+      <span class="algo-role">${esc(c.stations.map(tracePlaceName).join(' + '))}</span>
+      <span class="algo-role">Hardest to reach: ${esc(tracePlaceName(c.worstAt))}</span>
+    </div>
+    <div class="algo-nums">
+      <span class="algo-ms plan-worst">${mins(c.worst)}</span>
+      <span class="algo-big-o">${Number.isFinite(c.avg) ? 'average ' + c.avg.toFixed(1) : 'some places cut off'}</span>
+    </div>
+  </div>`;
+
+  let html = '<div class="algo-stack">' + card('Today', plan.now, '');
+  if (plan.exact) html += card('Best possible (exact search)', plan.exact, 'is-best');
+  if (plan.greedy.stations.length > 1) html += card('Greedy: keep today, add farthest', plan.greedy, '');
+  html += '</div>';
+
+  if (plan.critical) {
+    const rows = plan.critical.map((c) => {
+      const road = getRoad(c.roadId);
+      const label = `${displayName(getPlace(road.a))} ${road.oneway ? '→' : '–'} ${displayName(getPlace(road.b))}`;
+      return `<tr>
+        <td title="${esc(label)}">${esc(label)}</td>
+        <td>${c.cut ? `${c.cut} pairs cut` : `+${c.added} min`}</td>
+        <td>${Number.isFinite(c.worst) ? c.worst + ' min' : 'cut off'}</td>
+      </tr>`;
+    }).join('');
+    html += `<div class="section-head lab-matrix-head">
+        <h2>Most critical roads</h2>
+        <p>Each open road is closed in turn and every pair is solved again.</p>
+      </div>
+      <div class="matrix-wrap"><table class="bench plan-roads">
+        <thead><tr><th scope="col">If this road closes</th><th scope="col">All trips</th><th scope="col">Worst from today</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>`;
+  }
+  els.planMount.innerHTML = html;
+
+  let note = 'Times are one-way travel from a station to each place. ';
+  if (!plan.exact) note += `This map has more than ${PLAN_LIMIT} places, so only the greedy method runs. `;
+  note += plan.twoWay
+    ? 'Choosing the best k places is NP-hard when k is part of the input. Greedy is never worse than twice the best when all roads are two-way, as here.'
+    : 'This map has one-way roads, so the greedy factor-of-two guarantee does not apply.';
+  els.planNote.textContent = note;
 }
 
 /* ---------------- Scaling benchmark ----------------
@@ -1249,7 +1439,11 @@ function renderLabPanel() {
   els.labStats.innerHTML =
     row('BFS', 'Fewest stops from each place', lab.bfsMs, 'O(V(V + E))') +
     row('Floyd–Warshall', 'All-pairs shortest travel time', lab.fwMs, 'O(V³)') +
-    row('Johnson', 'All-pairs via reweighting + Dijkstra', lab.jhMs, 'O(V² log V + VE)');
+    row('Johnson', 'All-pairs via reweighting + Dijkstra', lab.jhMs, 'O(VE log V)');
+
+  els.labNegative.textContent = negativeCheck()
+    ? 'Negative-weight check: on the Week 8 lecture graph (arcs −4 and −5) both methods also agree on all 25 pairs. Dijkstra alone is not safe there; Johnson reweights first.'
+    : 'Negative-weight check failed on the lecture graph.';
 
   const pairs = lab.n * lab.n;
   els.labVerify.className = 'verify' + (lab.agree ? '' : ' is-bad');
@@ -1298,7 +1492,10 @@ function pillWidth(text) {
 
 function renderMap() {
   const byId = new Map(state.places.map((p) => [p.id, p]));
-  const route = state.route && state.route.kind === 'ok' ? state.route : null;
+  const plan = state.tab === 'plan' ? state.plan : null;
+  const stations = new Set(plan ? (plan.exact || plan.greedy).stations.map((i) => state.places[i].id) : []);
+  const criticalId = plan && plan.critical && plan.critical[0] ? plan.critical[0].roadId : null;
+  const route = !plan && state.route && state.route.kind === 'ok' ? state.route : null;
   const routeEdges = new Set(route ? route.edgeIds : []);
   const routePath = route ? route.path : [];
   const routeStart = routePath.length > 1 ? routePath[0] : null;
@@ -1319,7 +1516,7 @@ function renderMap() {
     const onRoute = routeEdges.has(road.id);
     const isSelected = state.selected && state.selected.type === 'road' && state.selected.id === road.id;
 
-    const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (isSelected ? ' is-selected' : '');
+    const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (road.id === criticalId ? ' is-critical' : '') + (isSelected ? ' is-selected' : '');
     const coords = `x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"`;
 
     baseEdges += `<line class="road-casing" ${coords} />`;
@@ -1371,6 +1568,10 @@ function renderMap() {
       fill = '#E1542B';
       letter = 'B';
       radius = 13;
+    } else if (stations.has(place.id)) {
+      fill = '#176B87';
+      letter = 'S';
+      radius = 14;
     } else if (onRoute) {
       stroke = '#E1542B';
     }
@@ -1536,7 +1737,9 @@ function refresh(opts = {}) {
   if (opts.selects) renderSelects();
   ensureEndpoints();
   computeRoute();
-  computeLab();
+  // The lab and the planner solve all pairs many times, so run them only when shown.
+  if (state.tab === 'lab') computeLab();
+  if (state.tab === 'plan') computePlan();
   renderScenario();
   renderMapStat();
   renderTime();
@@ -1544,9 +1747,12 @@ function refresh(opts = {}) {
   renderToolbar();
   renderMap();
   renderRouteBoard();
-  renderLabPanel();
-  renderBenchPanel();
-  renderTrace();
+  if (state.tab === 'lab') {
+    renderLabPanel();
+    renderBenchPanel();
+    renderTrace();
+  }
+  if (state.tab === 'plan') renderPlan();
   if (opts.selects) renderSelects();
   if (opts.inspector) renderInspector();
 }
@@ -2031,6 +2237,18 @@ els.swapBtn.addEventListener('click', () => {
   refresh();
 });
 
+els.stationSelect.addEventListener('change', () => {
+  state.stationId = els.stationSelect.value;
+  refresh();
+});
+
+els.countBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.stationCount = Number(btn.dataset.count);
+    refresh();
+  });
+});
+
 els.modeBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     state.mode = btn.dataset.mode;
@@ -2117,16 +2335,15 @@ function syncTabs() {
   });
   els.panelPlanner.hidden = state.tab !== 'planner';
   els.panelLab.hidden = state.tab !== 'lab';
+  els.panelPlan.hidden = state.tab !== 'plan';
 }
 
 els.tabBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     state.tab = btn.dataset.tab;
     syncTabs();
-    if (state.tab === 'lab') {
-      renderLabPanel();
-      if (!state.bench) startScalingBench();
-    }
+    refresh();
+    if (state.tab === 'lab' && !state.bench) startScalingBench();
   });
 });
 

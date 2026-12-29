@@ -3,11 +3,15 @@
 **Authors:** Muhammad Awais Abdullah, Nafeel Mannan
 **Project:** Campus Compass, an interactive campus route planner
 **Course topic area:** Graph algorithms, shortest paths, all-pairs shortest paths
-**Algorithms used:** BFS, Floyd–Warshall, Johnson (Bellman–Ford reweighting + Dijkstra)
+**Algorithms used:** BFS, Floyd–Warshall, Johnson (Bellman–Ford reweighting + Dijkstra), greedy k-centre
 
 ---
 
 ## 1. Problem statement
+
+**Main question:** where should campus ambulances wait so that the hardest place to reach is reached as fast as possible, and which road closure would hurt most? Both answers need the travel time between every pair of places, which is why the project uses all-pairs shortest paths. The route planner uses the same table for single trips.
+
+The default map is an illustrative campus, not a survey of a real one. Its results show the method. Real use needs measured places and times.
 
 A campus has places (gates, blocks, hostels, car parks) and roads between them.
 Each road has a base travel time in minutes. Conditions change during the day:
@@ -67,6 +71,8 @@ Used in the lab as the second all-pairs algorithm and as a cross-check of Floyd�
 
 The lab compares Johnson's result with Floyd–Warshall's `dist` for every pair and shows a green check ("agree on all 121 place pairs") only when every value matches within `1e-7`.
 
+Road times in this app are always positive, so `h` stays 0 and Johnson behaves like Dijkstra from every place. It is kept for two reasons: it is an independent check of Floyd–Warshall, and it is faster on large sparse maps. To test the reweighting itself, the lab and `main.py` also solve the Week 8 lecture graph (CLRS ch. 25), which has arcs of −4 and −5. There `h = [0, −1, −5, 0, −4]`, and both algorithms agree on all 25 pairs.
+
 ### 2.4 Scaling test
 
 The lab also has a **Scaling test**. It builds connected random maps with 25, 50, 100, 200 and 400 places (2 roads per place, so `E = 2V`; each place touches about 4 roads) and times the same three passes on each map: BFS from every place, one Floyd–Warshall, and one Johnson. It also checks that Floyd–Warshall and Johnson agree on every pair. The results are in section 5.
@@ -96,7 +102,18 @@ Counter totals on the default map (Normal, Main Gate → Cafeteria):
 - The Johnson run scans the `2E = 38` directed roads once in the Bellman–Ford round and once more across the 11 Dijkstra settles, which gives 76 checks.
 - BFS stops at the level where it finds the destination. It visits 10 places, so one place stays unvisited and is named in the last step.
 
-### 2.6 Scenario, time and direction handling
+### 2.6 Emergency planner
+
+The **Emergency** tab works on the Floyd–Warshall table for the current conditions.
+
+- **Coverage** of a set of stations is the largest travel time from the nearest station to any place.
+- **Exact search** tries every set of `k` places (`k` = 1 to 3) and keeps the smallest worst time. Ties go to the smaller average.
+- **Greedy (farthest-first)** keeps today's station and repeatedly adds the place farthest from all stations.
+- **Critical roads:** each open road is closed in turn and all pairs are solved again. Roads that cut places off rank first, then roads that add the most minutes over all pairs.
+
+Exact search and critical roads run on maps of up to 60 places. Larger maps use greedy only.
+
+### 2.7 Scenario, time and direction handling
 
 `effectiveCost(road, scenario, hour)` returns `null` for a closed road, else `round(base × scenario factor × traffic factor)` with a minimum of 1.
 The scenario factor is `×1.8` for marked roads in Rush hour and `×1.4` for all open roads in Heavy rain.
@@ -137,7 +154,11 @@ BFS, Floyd–Warshall, Johnson and the step trace all read this same arc list, s
 - **Convert back:** `d(u, v) = d'(u, v) − h[u] + h[v]` recovers the true time.
 - **Lab check:** on the default map, Floyd–Warshall and Johnson agree on all `11 × 11 = 121` pairs in every scenario (Normal, Rush hour, Heavy rain, Road works). The app shows this check live. The scaling test repeats the check on generated maps up to 400 places, with the same result.
 
-### 3.4 Scenario, time and direction keep the graph consistent
+### 3.4 Greedy stations are at most twice the best
+
+This holds when all roads are two-way, so that times are symmetric and obey the triangle inequality. Let `r` be the best possible worst time with `k` stations. Suppose greedy leaves some place more than `2r` from all its stations. Greedy always added the farthest place, so its `k` stations and this place are `k + 1` places that are pairwise more than `2r` apart. Two of them must share one optimal station, and each is within `r` of it, so they are at most `2r` apart. This is a contradiction. With one-way roads the guarantee does not apply, and the app says so.
+
+### 3.5 Scenario, time and direction keep the graph consistent
 
 Closed roads are removed before any algorithm runs, so BFS cannot use them, Floyd–Warshall starts them at infinity, and Johnson never reweights them. Time of day changes every open road's cost through the same `effectiveCost` call, and a one-way flag removes the reverse arc for every algorithm. All three therefore solve the same directed, open-road graph. The planner compares the current route with the Normal route at 10:00 to say whether conditions or the hour changed the best path.
 
@@ -151,7 +172,12 @@ Let `V = |places|`, `E = |open roads|`. A road gives one arc when one-way and tw
 |---|---|---|---|---|
 | BFS | one source to all places | BFS from each of `V` places | `O(V + E)` per source; `O(V(V + E))` for the all-pairs lab pass | `O(V + E)` |
 | Floyd–Warshall | all pairs | one run gives all pairs | `O(V³)` | `O(V²)` for `dist` and `next` |
-| Johnson | all pairs | one run gives all pairs | Bellman–Ford `O(V·E)` + reweight `O(E)` + `V` × Dijkstra `O((V + E) log V)` = `O(V² log V + V·E)` (written `O(V² log V + VE)`) | `O(V²)` for `dist`, `O(V + E)` extra |
+| Johnson | all pairs | one run gives all pairs | Bellman–Ford `O(V·E)` + reweight `O(E)` + `V` × Dijkstra `O((V + E) log V)` with a binary heap = `O(V·E log V)` on a connected map. A Fibonacci heap would give `O(V² log V + V·E)` | `O(V²)` for `dist`, `O(V + E)` extra |
+| Exact stations | – | after all pairs | `O(C(V, k) · V · k)` | `O(k)` |
+| Greedy stations | – | after all pairs | `O(V · k)` with stored nearest times; the app recomputes them, `O(V · k²)`, with `k ≤ 3` | `O(V)` |
+| Critical roads | – | one all-pairs run per road | `O(E · V³)` | `O(V²)` |
+
+Choosing the best `k` stations is NP-hard when `k` is part of the input.
 
 Notes:
 
@@ -163,9 +189,9 @@ Notes:
 
 Rough operation counts for the default map (`V = 11`, `E = 19`):
 
-- BFS lab pass: `V × (V + E) = 11 × 30 = 330` step checks; edge scans about `2E` per source.
+- BFS lab pass: about `V × (V + 2E) = 11 × 49 = 539` steps, because each two-way road is scanned from both ends.
 - Floyd–Warshall: `V³ = 1,331` inner-loop checks.
-- Johnson: Bellman–Ford scans up to `(V − 1) × 2E ≈ 380` arcs (early exit often much sooner), reweight `2E = 38` arcs, then `11` Dijkstra runs with heap operations on `30` directed edges each.
+- Johnson: Bellman–Ford scans up to `(V − 1) × 2E ≈ 380` arcs (early exit often much sooner), reweight `2E = 38` arcs, then `11` Dijkstra runs with heap operations on `38` directed edges each.
 
 ---
 
@@ -186,7 +212,7 @@ Worst single reading seen during these repeats: BFS 0.28 ms, Floyd–Warshall 0.
 
 What the numbers show:
 
-- All three algorithms finish in a fraction of a millisecond on the 11-place campus. The map is small, so constant factors dominate and the asymptotic curves are not visible. This matches the theory: `O(V³)` and `O(V² log V + VE)` are tiny for `V = 11`.
+- All three algorithms finish in a fraction of a millisecond on the 11-place campus. The map is small, so constant factors dominate and the asymptotic curves are not visible. This matches the theory: `O(V³)` and `O(VE log V)` are tiny for `V = 11`.
 - Floyd–Warshall is slightly faster than Johnson here because Johnson pays fixed extra costs (Bellman–Ford pass, reweighting, heap operations). On a larger sparse map Johnson would win.
 - BFS and Floyd–Warshall are close in time; BFS does `O(V(V + E))` work and ignores road times, so it is a different question, not a competitor.
 - Every scenario gives agreement on all 121 place pairs. The live matrix also shows the correct distances, for example Main Gate → Cafeteria = 17 min in Normal and 18 min in Road works.
@@ -208,7 +234,7 @@ Method: each algorithm gets one warm-up pass. Fast calls repeat until the total 
 What the table shows:
 
 - **Floyd–Warshall grows fastest.** From 100 to 400 places (`V` × 4), its time rises about 58× (11.12 → 643 ms), close to the 4³ = 64× predicted by `O(V³)`. From 25 to 400 places it rises about 1,650×.
-- **Johnson wins on large sparse maps.** It is slower below 100 places because of its fixed extra work (Bellman–Ford, reweighting, heap set-up). At 200 places it takes the lead (71.2 vs 93.6 ms). At 400 places it is about 2.1× faster (301 vs 643 ms). From 100 to 400 places its time rises about 23×, close to the `4² × (log 400 / log 100) ≈ 24×` predicted by `O(V² log V + VE)`.
+- **Johnson wins on large sparse maps.** It is slower below 100 places because of its fixed extra work (Bellman–Ford, reweighting, heap set-up). At 200 places it takes the lead (71.2 vs 93.6 ms). At 400 places it is about 2.1× faster (301 vs 643 ms). From 100 to 400 places its time rises about 23×, close to the `4² × (log 400 / log 100) ≈ 21×` predicted by `O(VE log V)` with `E = 2V`.
 - **BFS grows like `V²` here.** Roads grow with places (`E = 2V`), so the all-sources BFS pass `O(V(V + E))` becomes `O(V²)`. From 25 to 400 places the time rises about 270× against a predicted 256×. It stays the cheapest pass because it ignores road times.
 - **Agreement holds at every size.** Floyd–Warshall and Johnson give the same time for all `V²` pairs on every generated map, up to 160,000 pairs at 400 places. This supports the correctness argument in section 3.3.
 - **Constant factors matter on small maps.** Below 100 places all three algorithms take only a few milliseconds. This explains why the 11-place campus shows no clear winner and why the lab averages 10 runs for the live timings.
@@ -232,7 +258,26 @@ Two extra checks of the new rules (against the Normal 10:00 baseline):
 
 ---
 
+### Emergency planner results (default map, 10:00)
+
+Each time is the worst travel time from the nearest station to any place.
+
+| Condition | Today: Medical Centre | Best single point | Best two points | Greedy two (Medical Centre + Student Hostel) |
+|---|---|---|---|---|
+| Normal | 16 min | 11 min, Library | 9 min, Library + Cafeteria | 13 min |
+| Rush hour | 16 min | 13 min, Library | 11 min, Cafeteria + Medical Centre | 14 min |
+| Heavy rain | 22 min | 15 min, Library | 13 min, Library + Cafeteria | 18 min |
+| Road works | 16 min | 11 min, Library | 9 min, Library + Parking Lot | 13 min |
+
+- The Library is the best single waiting point in all four conditions.
+- In Normal, closing Bus Stop–Medical Centre or Library–CS Block adds the most time over all ordered pairs (+112 min each). Closing Medical Centre–Library raises the ambulance's worst case from 16 to 20 min.
+- In Road works, the Parking Lot–Student Hostel road is the only way to the hostel. Closing it too cuts the hostel off (20 ordered pairs).
+
 ## 6. Notes and limits
+
+- The Emergency planner treats every place as equally important and assumes an ambulance is ready at its station.
+- Time of day and Heavy rain multiply every road by the same factor, so they change times but not which path is truly shortest. Rounding to whole minutes can still tip a near-tie. Rush hour and Road works affect only some roads, so they can change the route.
+- The lab times one run instead of 10 on maps above 150 places, to keep the page responsive.
 
 - The app is a static web page (`index.html`, `styles.css`, `app.js`, no libraries, no build step). Run it with `python -m http.server 5500 --bind 127.0.0.1` and open `http://127.0.0.1:5500/index.html`.
 - The map is a weighted graph with positive integer times. Roads are two-way unless marked one-way (traffic from the first place to the second only). There are no turn restrictions and no negative times, so no negative cycles exist.
@@ -260,11 +305,13 @@ Controls for the newer features:
 
 ### Command-line demo (`main.py`)
 
-`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints three results:
+`main.py` is a small Python 3 demo of the same algorithms. It needs no libraries outside the standard library. It loads the default campus map (11 places, 19 roads), solves the default trip Main Gate → Cafeteria in the Normal scenario, and prints five results:
 
 1. the fastest route and its time (Floyd–Warshall),
 2. the fewest-stops route and the real minutes of that path (BFS),
-3. the Floyd–Warshall vs Johnson check on every place pair.
+3. the Floyd–Warshall vs Johnson check on every place pair,
+4. the same check on the lecture graph with negative weights,
+5. the best ambulance stations and the most critical roads.
 
 Run it from the project folder:
 
@@ -293,6 +340,20 @@ Floyd-Warshall vs Johnson:
   Place pairs: 121
   Same time:   121
   Result: agree on all 121 place pairs
+
+Week 8 lecture graph (arcs -4 and -5):
+  Potentials h: [0, -1, -5, 0, -4]
+  Result: agree on all 25 pairs
+
+Emergency planner (worst time from a station to any place):
+  Today:            Medical Centre: worst 16 min (Student Hostel), average 8.5
+  Best 1:           Library: worst 11 min (Student Hostel), average 6.7
+  Best 2:           Library + Cafeteria: worst 9 min (Main Gate), average 5.5
+  Greedy 2:         Medical Centre + Student Hostel: worst 13 min (Sports Ground), average 5.8
+  Most critical roads (minutes added over all pairs if closed):
+    Bus Stop - Medical Centre: +112
+    Library - CS Block: +112
+    Main Gate - Admin Block: +104
 ```
 
 The demo solves one fixed trip on the default map (two-way roads, Normal, 10:00). The web app is the full version: it edits the map, switches scenarios, and shows timings, the all-pairs matrix, the step trace and the scaling test.

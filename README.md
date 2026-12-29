@@ -1,10 +1,11 @@
 # Campus-Compass-Design-Analysis-and-Algorithm
 
-Campus Compass is an interactive campus route planner for a Design and Analysis of Algorithms (DAA) course project. It has no libraries and no build step.
+Campus Compass finds where campus ambulances should wait and which road closures hurt most. It is also an interactive route planner, built for a Design and Analysis of Algorithms (DAA) course project. It has no libraries and no build step.
 
 ## What it does
 
 - Shows a campus map of places and roads, and lets the user move, add, rename and delete them. A road can be marked one-way.
+- **Emergency planner:** finds the best 1 to 3 ambulance stations (exact and greedy) and ranks the most critical roads.
 - Plans a trip by **Fastest time** (Floyd–Warshall) or **Fewest stops** (BFS).
 - Handles changing conditions: Rush hour, Heavy rain, Road works and the **time of day** (traffic ×0.8 to ×1.5). The route updates at once.
 - Saves and loads maps as JSON files, and includes a 36-place sample campus.
@@ -43,13 +44,14 @@ With the Vercel CLI: `vercel` for a preview link and `vercel --prod` for product
 
 | File | Purpose |
 |---|---|
-| `index.html` | Page layout: planner, Algorithms lab and map |
+| `index.html` | Page layout: planner, Emergency planner, Algorithms lab and map |
 | `styles.css` | Styling |
 | `app.js` | Map data, scenario rules, algorithms, trace and scaling test |
 | `REPORT.md` | Course report: problem, correctness, complexity, timings and limits |
-| `main.py` | Command-line demo: solves the default map with BFS, Floyd–Warshall and Johnson |
+| `main.py` | Command-line demo: routes, algorithm checks (including negative weights) and the emergency plan |
 | `slides.html` | Source of the presentation slides (16:9 pages, prints to PDF) |
-| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: context, pretext, intent and solution (19 pages) |
+| `slide-images/` | App screenshots used in the slides |
+| `Campus-Compass-Slides.pdf` | Presentation slides for the defence: problem, algorithms, results and analysis (13 pages) |
 
 ## Report in short
 

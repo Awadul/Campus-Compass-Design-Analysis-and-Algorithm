@@ -7,7 +7,9 @@ Solves the default campus map for the default trip (Main Gate to Cafeteria)
 in the Normal scenario and prints:
   1. the fastest route (Floyd-Warshall, all-pairs),
   2. the fewest-stops route (BFS) with the real minutes of that path,
-  3. the Floyd-Warshall vs Johnson agreement on every pair of places.
+  3. the Floyd-Warshall vs Johnson agreement on every pair of places,
+  4. the same check on the Week 8 lecture graph, which has negative weights,
+  5. the emergency plan: best ambulance stations and the most critical roads.
 
 The data and rules match the web app (index.html, app.js).
 Python 3 standard library only. Run: python main.py
@@ -15,6 +17,7 @@ Python 3 standard library only. Run: python main.py
 
 import heapq
 import math
+from itertools import combinations
 
 # (id, name) - same 11 places as DEFAULT_PLACES in app.js.
 PLACES = [
@@ -90,6 +93,15 @@ def active_edges(scenario):
     return edges
 
 
+def two_way(edges):
+    """Turn each two-way road into two directed arcs."""
+    arcs = []
+    for u, v, cost in edges:
+        arcs.append((u, v, cost))
+        arcs.append((v, u, cost))
+    return arcs
+
+
 # ---------------- Algorithms (same logic as app.js) ----------------
 
 def bfs_prev(n, edges, source):
@@ -112,17 +124,16 @@ def bfs_prev(n, edges, source):
     return prev
 
 
-def floyd_warshall(n, edges):
+def floyd_warshall(n, arcs):
     """All-pairs shortest paths. Returns (dist, next). Time O(V^3), space O(V^2)."""
     dist = [[0 if i == j else math.inf for j in range(n)] for i in range(n)]
     nxt = [[-1] * n for _ in range(n)]
     for i in range(n):
         nxt[i][i] = i
-    for u, v, cost in edges:
+    for u, v, cost in arcs:
         if cost < dist[u][v]:
-            dist[u][v] = dist[v][u] = cost
+            dist[u][v] = cost
             nxt[u][v] = v
-            nxt[v][u] = u
     for k in range(n):
         for i in range(n):
             if dist[i][k] == math.inf:
@@ -153,18 +164,14 @@ def floyd_path(nxt, s, t, n):
     return path if cur == t else None
 
 
-def johnson(n, edges):
-    """All-pairs shortest paths by reweighting.
+def johnson(n, directed):
+    """All-pairs shortest paths by reweighting. Returns (dist, h).
 
     Bellman-Ford gives potentials h, each road becomes w + h[u] - h[v] (>= 0),
     Dijkstra runs from every place on the reweighted graph, then the shift is
-    removed: d(u, v) = d'(u, v) - h[u] + h[v]. Time O(V^2 log V + V*E).
+    removed: d(u, v) = d'(u, v) - h[u] + h[v].
+    Time O(V*E log V) with this binary heap (Fibonacci heap: O(V^2 log V + V*E)).
     """
-    directed = []
-    for u, v, cost in edges:
-        directed.append((u, v, cost))
-        directed.append((v, u, cost))
-
     h = [0] * n
     for _ in range(n - 1):
         changed = False
@@ -196,7 +203,47 @@ def johnson(n, edges):
         for v in range(n):
             if d[v] < math.inf:
                 dist[s][v] = d[v] - h[s] + h[v]
-    return dist
+    return dist, h
+
+
+# ---------------- Emergency planner (same logic as app.js) ----------------
+
+# Week 8 lecture graph (CLRS ch. 25): two negative arcs, no negative cycle.
+LECTURE_ARCS = [
+    (0, 1, 3), (0, 2, 8), (0, 4, -4), (1, 3, 1), (1, 4, 7),
+    (2, 1, 4), (3, 0, 2), (3, 2, -5), (4, 3, 6),
+]
+
+
+def coverage(dist, stations):
+    """Return (worst time, average time, hardest place) from the nearest station."""
+    times = [min(dist[s][v] for s in stations) for v in range(len(dist))]
+    worst = max(times)
+    return worst, sum(times) / len(times), times.index(worst)
+
+
+def exact_stations(dist, k):
+    """Try every set of k places. Time O(C(n, k) * n * k)."""
+    return min(combinations(range(len(dist)), k), key=lambda s: coverage(dist, s)[:2])
+
+
+def greedy_stations(dist, first, k):
+    """Keep `first`, then add the farthest place each time (2-approximation)."""
+    chosen = [first]
+    while len(chosen) < k:
+        chosen.append(coverage(dist, chosen)[2])
+    return tuple(chosen)
+
+
+def critical_roads(n, edges, dist):
+    """Minutes added over all pairs when each road closes. Time O(E * V^3)."""
+    before = sum(map(sum, dist))
+    rows = []
+    for edge in edges:
+        rest = [e for e in edges if e is not edge]
+        after = sum(map(sum, floyd_warshall(n, two_way(rest))[0]))
+        rows.append((after - before, edge))
+    return sorted(rows, key=lambda r: -r[0])
 
 
 # ---------------- Helpers for printing ----------------
@@ -243,7 +290,7 @@ def main():
     print()
 
     # 1. Fastest route: Floyd-Warshall all-pairs table.
-    fw_dist, fw_next = floyd_warshall(n, edges)
+    fw_dist, fw_next = floyd_warshall(n, two_way(edges))
     fast_path = floyd_path(fw_next, source, target, n)
     print("Fastest route (Floyd-Warshall, all-pairs):")
     if fast_path is None:
@@ -274,7 +321,7 @@ def main():
     print()
 
     # 3. Floyd-Warshall vs Johnson on every ordered pair.
-    jh_dist = johnson(n, edges)
+    jh_dist, _ = johnson(n, two_way(edges))
     total = 0
     same = 0
     for i in range(n):
@@ -289,6 +336,31 @@ def main():
         print(f"  Result: agree on all {total} place pairs")
     else:
         print(f"  Result: {total - same} pair(s) differ")
+    print()
+
+    # 4. Negative weights: the case Johnson's reweighting is made for.
+    lec_fw, _ = floyd_warshall(5, LECTURE_ARCS)
+    lec_jh, h = johnson(5, LECTURE_ARCS)
+    print("Week 8 lecture graph (arcs -4 and -5):")
+    print(f"  Potentials h: {h}")
+    print(f"  Result: {'agree on all 25 pairs' if lec_fw == lec_jh else 'DIFFERENT'}")
+    print()
+
+    # 5. Emergency plan from the all-pairs table.
+    def show(label, stations):
+        worst, avg, at = coverage(fw_dist, stations)
+        names = " + ".join(name(s) for s in stations)
+        print(f"  {label:<18}{names}: worst {worst} min ({name(at)}), average {avg:.1f}")
+
+    medical = 9
+    print("Emergency planner (worst time from a station to any place):")
+    show("Today:", (medical,))
+    for k in (1, 2):
+        show(f"Best {k}:", exact_stations(fw_dist, k))
+    show("Greedy 2:", greedy_stations(fw_dist, medical, 2))
+    print("  Most critical roads (minutes added over all pairs if closed):")
+    for added, (u, v, _) in critical_roads(n, edges, fw_dist)[:3]:
+        print(f"    {name(u)} - {name(v)}: +{added}")
 
 
 if __name__ == "__main__":

@@ -42,6 +42,7 @@
     <aside class="sidebar">
       <div class="tabs" role="tablist" aria-label="Workspace sections">
         <button class="tab is-active" role="tab" id="tab-planner" aria-selected="true" aria-controls="panel-planner" data-tab="planner" type="button">Route planner</button>
+        <button class="tab" role="tab" id="tab-plan" aria-selected="false" aria-controls="panel-plan" data-tab="plan" type="button">Emergency</button>
         <button class="tab" role="tab" id="tab-lab" aria-selected="false" aria-controls="panel-lab" data-tab="lab" type="button">Algorithms lab</button>
       </div>
 
@@ -84,20 +85,41 @@
         <div id="resultMount" aria-live="polite"></div>
       </section>
 
+      <section class="panel" id="panel-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+        <div class="section-head">
+          <h2>Emergency planner</h2>
+          <p>Where should ambulances wait, and which road closure hurts most? Uses the current conditions.</p>
+        </div>
+        <div class="field">
+          <label for="stationSelect">Ambulance waits today at</label>
+          <select id="stationSelect"></select>
+        </div>
+        <div class="mode-label" id="countLabel">Stations to place</div>
+        <div class="mode-switch count-switch" role="group" aria-labelledby="countLabel">
+          <button class="mode-btn count-btn is-active" data-count="1" type="button" aria-pressed="true">1</button>
+          <button class="mode-btn count-btn" data-count="2" type="button" aria-pressed="false">2</button>
+          <button class="mode-btn count-btn" data-count="3" type="button" aria-pressed="false">3</button>
+        </div>
+        <div id="planMount" aria-live="polite"></div>
+        <p class="lab-note">On the map: <b class="ab-a">S</b> marks a suggested station and the red road is the most critical one.</p>
+        <p class="lab-note" id="planNote"></p>
+      </section>
+
       <section class="panel" id="panel-lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
         <div class="section-head">
           <h2>Algorithms lab</h2>
-          <p>Three algorithms run live on this map with the current scenario. Timings average 10 runs each.</p>
+          <p>Three algorithms run live on this map with the current scenario. Timings average 10 runs (one run above 150 places).</p>
         </div>
         <div class="algo-stack" id="labStats"></div>
         <div class="verify" id="labVerify" role="status"></div>
+        <p class="lab-note" id="labNegative"></p>
 
         <div class="section-head lab-matrix-head">
           <h2>All-pairs travel time</h2>
           <p>Minutes between every pair of places, including current delays and closures.</p>
         </div>
         <div class="matrix-wrap" id="matrixWrap"></div>
-        <p class="lab-note">BFS counts stops and ignores minutes. Floyd–Warshall tries every place as an intermediate point: O(V³). Johnson reweights the roads once, then runs Dijkstra from each place: O(V² log V + VE), which pays off on sparse maps with many places.</p>
+        <p class="lab-note">BFS counts stops and ignores minutes. Floyd–Warshall tries every place as an intermediate point: O(V³). Johnson reweights the roads once, then runs Dijkstra from each place: O(VE log V) with our binary heap, which pays off on sparse maps with many places.</p>
 
         <div class="section-head lab-matrix-head">
           <h2>Step trace</h2>

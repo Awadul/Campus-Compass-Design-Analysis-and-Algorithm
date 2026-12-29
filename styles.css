@@ -845,6 +845,14 @@ select:hover { border-color: var(--ink-2); }
 .bench-btn:disabled,
 .trace-nav .btn:disabled { opacity: 0.45; cursor: default; }
 
+/* ---------------- Emergency planner ---------------- */
+
+.count-switch { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.algo-row.is-best { border-color: var(--teal); background: var(--teal-soft); }
+.plan-worst { font-size: 17px; }
+.plan-roads td:first-child { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.road-line.is-critical { stroke: var(--red); }
+
 /* ---------------- Map stage ---------------- */
 
 .map-stage {
