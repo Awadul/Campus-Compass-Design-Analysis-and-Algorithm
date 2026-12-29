@@ -5,6 +5,7 @@ Campus Compass finds where ambulances should wait at **NUST H-12** and which roa
 ## What it does
 
 - Shows a campus map of places and roads, and lets the user move, add, rename and delete them. A road can be marked one-way.
+- **Response map:** colours every road by how long help takes to arrive, and compares today's station with the recommended plan.
 - **Emergency planner:** finds the best 1 to 3 ambulance stations (exact and greedy) and ranks the most critical roads.
 - Plans a trip by **Fastest time** (Floyd–Warshall) or **Fewest stops** (BFS).
 - **Map controls:** drag the start, destination and checkpoint pins onto places, zoom, pan, and undo. A saved map file can be dropped on the map to load it.

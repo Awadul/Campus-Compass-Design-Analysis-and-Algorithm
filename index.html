@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Campus Compass — Route planner</title>
+  <title>Campus Compass — How fast can help reach you at NUST?</title>
+  <meta name="description" content="Plan routes on the real NUST H-12 road network, see how long an ambulance takes to reach every place, and find where one more standby point helps most." />
+  <meta name="theme-color" content="#13282F" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2313282F'/%3E%3Cpath d='M29 11 23 23 11 29 17 17Z' fill='%23E1542B'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -16,10 +19,10 @@
           <circle cx="20" cy="20" r="2.2" fill="#13282F" />
         </svg>
       </span>
-      <span class="brand-text">
-        <span class="brand-name">Campus Compass</span>
+      <div class="brand-text">
+        <h1 class="brand-name">Campus Compass</h1>
         <span class="brand-sub">NUST H-12, Islamabad</span>
-      </span>
+      </div>
     </a>
     <div class="conditions" id="scenarioGrid" role="group" aria-label="Today's conditions">
       <button class="condition" data-scenario="normal" type="button" aria-pressed="true">Normal</button>
@@ -28,14 +31,19 @@
       <button class="condition" data-scenario="works" type="button" aria-pressed="false">Road works</button>
     </div>
     <div class="topbar-actions">
-      <span class="map-stat" id="mapStat"></span>
-      <button class="btn btn-top" id="demoBtn" type="button" title="Load the 11-place teaching map">Small demo</button>
-      <button class="btn btn-top" id="sampleBtn" type="button" title="Load a 36-place sample campus">Big sample</button>
-      <button class="btn btn-top" id="saveMapBtn" type="button" title="Download this map as a JSON file">Save map</button>
-      <button class="btn btn-top" id="loadMapBtn" type="button" title="Load a map from a JSON file">Load map</button>
+      <details class="maps-menu" id="mapsMenu">
+        <summary class="btn btn-top">Maps</summary>
+        <div class="maps-list">
+          <button id="demoBtn" type="button">Small demo<span>11 places, for tracing by hand</span></button>
+          <button id="sampleBtn" type="button">Big sample<span>36 places on a grid</span></button>
+          <button id="saveMapBtn" type="button">Save map<span>Download as a JSON file</span></button>
+          <button id="loadMapBtn" type="button">Load map<span>Or drop the file on the map</span></button>
+          <p class="map-stat" id="mapStat"></p>
+        </div>
+      </details>
       <input type="file" id="loadMapFile" accept=".json,application/json" hidden />
       <button class="btn btn-top" id="editToggle" type="button" aria-pressed="false">Edit map</button>
-      <button class="btn btn-top" id="resetBtn" type="button" title="Load the NUST H-12 map again">NUST map</button>
+      <button class="btn btn-top" id="resetBtn" type="button" title="Reset to the NUST H-12 map">NUST map</button>
     </div>
   </header>
 
@@ -48,19 +56,9 @@
       </div>
 
       <section class="panel" id="panel-planner" role="tabpanel" aria-labelledby="tab-planner">
-        <p class="scenario-note" id="scenarioNote" aria-live="polite"></p>
-
-        <div class="time-row">
-          <label for="timeRange">Time of day</label>
-          <input id="timeRange" type="range" min="0" max="23" step="1" value="10" />
-          <span class="time-value" id="timeValue">10:00 · traffic ×1.0</span>
-        </div>
-
-        <div class="rule"></div>
-
         <div class="section-head">
           <h2>Plan a trip</h2>
-          <p>Choose two places, then pick what matters most.</p>
+          <p>Pick two places, or drag the pins on the map.</p>
         </div>
 
         <div class="trip-form">
@@ -97,12 +95,19 @@
         </div>
 
         <div id="resultMount" aria-live="polite"></div>
+
+        <div class="time-row">
+          <label for="timeRange">Time of day</label>
+          <input id="timeRange" type="range" min="0" max="23" step="1" value="10" />
+          <span class="time-value" id="timeValue">10:00 · traffic ×1.0</span>
+        </div>
+        <p class="scenario-note" id="scenarioNote" aria-live="polite"></p>
       </section>
 
       <section class="panel" id="panel-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
         <div class="section-head">
-          <h2>Emergency planner</h2>
-          <p>Where should ambulances wait, and which road closure hurts most? Uses the current conditions.</p>
+          <h2>Where should help wait?</h2>
+          <p>Choose a plan below to see how far help reaches.</p>
         </div>
         <div class="field">
           <label for="stationSelect">Ambulance waits today at</label>
@@ -115,7 +120,7 @@
           <button class="mode-btn count-btn" data-count="3" type="button" aria-pressed="false">3</button>
         </div>
         <div id="planMount" aria-live="polite"></div>
-        <p class="lab-note">On the map: <b class="ab-a">S</b> marks a suggested station and the red road is the most critical one.</p>
+        <p class="lab-note">On the map, <b class="ab-a">S</b> marks a station. Darker roads take longer to reach. The orange road is the most critical one.</p>
         <p class="lab-note" id="planNote"></p>
       </section>
 
@@ -164,7 +169,7 @@
         <p class="lab-note">Each generated map is connected and has 2 roads per place, so each place touches about 4 roads. Times cover one full pass: BFS from every place, one Floyd–Warshall, one Johnson. Repeated runs average out timer noise.</p>
       </section>
 
-      <footer class="side-foot">DAA course project · BFS · Floyd–Warshall · Johnson</footer>
+      <footer class="side-foot">DAA course project · BFS · Floyd–Warshall · Johnson · Held–Karp</footer>
     </aside>
 
     <section class="map-stage" aria-label="Campus map">
@@ -227,6 +232,13 @@
           <span class="pin is-from" data-pin="from" data-letter="A"><b>A</b>Start</span>
           <span class="pin is-stop" data-pin="stop" data-letter="+"><b>+</b>Checkpoint</span>
           <span class="pin is-to" data-pin="to" data-letter="B"><b>B</b>Destination</span>
+        </div>
+
+        <div class="help-board" id="helpBoard" hidden>
+          <p class="help-label" id="helpLabel">Help reaches every place within</p>
+          <p class="help-clock"><span id="helpClock"></span> <small>min</small></p>
+          <div class="help-scale" id="helpScale"></div>
+          <button class="link-btn" id="helpReplay" type="button" aria-label="Replay how help spreads">Replay</button>
         </div>
 
         <div class="map-tools" role="group" aria-label="Map view">

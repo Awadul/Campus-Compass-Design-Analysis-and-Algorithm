@@ -367,13 +367,14 @@ Controls for the newer features:
 
 - **Time of day** slider (planner panel): 00:00 to 23:00. 10:00 is neutral (traffic ×1.0); 08:00–09:00 and 16:00–17:00 are the busiest (×1.5).
 - **Edit map → road → One-way road**: limits traffic to the direction shown in the road title (A → B). Roads also have rush-hour and road-works flags.
-- **Big sample** (top bar): loads the 36-place sample campus.
+- **Response map** (Emergency): every road is coloured by how long help takes to arrive from the nearest station, using the all-pairs table. Darker roads take longer. Click **Today**, **Keep today, add the best** or another plan to compare them, and **Replay** to watch help spread again.
+- **Big sample** (**Maps** menu): loads the 36-place sample campus.
 - **Trip pins** (Route planner): drag **Start**, **Checkpoint** or **Destination** onto a place. Pins already on the map can be dragged to another place, and the route is solved again. Dropping a checkpoint away from every place removes it.
 - **Map view:** scroll or press **+** and **−** to zoom, drag the background to pan, and press **Fit** to see the whole map. **Undo** (Ctrl+Z) reverses up to 50 changes to the map or trip.
 - **Edit map:** drag a place to move it, or add and delete places and roads. A moved place keeps its road times, so change a road's time by clicking the road.
 - **Drop a file:** drop a saved map file on the map to load it.
 - **Checkpoints on the way** (Route planner): pick a place and press **Add**, click places on the map, or press **All hostels**. The app numbers the stops in the best order. Click a checkpoint again to remove it.
-- **Save map / Load map** (top bar): downloads the current map as JSON and loads it back. A map file stores places, roads, scenario, hour, trip ends and checkpoints.
+- **Save map / Load map** (**Maps** menu): downloads the current map as JSON and loads it back. A map file stores places, roads, scenario, hour, trip ends and checkpoints.
 
 ### Command-line demo (`main.py`)
 

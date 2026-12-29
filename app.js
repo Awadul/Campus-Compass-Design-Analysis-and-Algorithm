@@ -151,7 +151,7 @@ const els = {
   fromSelect: document.getElementById('fromSelect'),
   toSelect: document.getElementById('toSelect'),
   swapBtn: document.getElementById('swapBtn'),
-  modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
+  modeBtns: Array.from(document.querySelectorAll('.mode-btn[data-mode]')),
   checkSelect: document.getElementById('checkSelect'),
   checkAdd: document.getElementById('checkAdd'),
   checkHostels: document.getElementById('checkHostels'),
@@ -184,6 +184,12 @@ const els = {
   zoomOut: document.getElementById('zoomOut'),
   zoomFit: document.getElementById('zoomFit'),
   undoBtn: document.getElementById('undoBtn'),
+  mapsMenu: document.getElementById('mapsMenu'),
+  helpBoard: document.getElementById('helpBoard'),
+  helpLabel: document.getElementById('helpLabel'),
+  helpClock: document.getElementById('helpClock'),
+  helpScale: document.getElementById('helpScale'),
+  helpReplay: document.getElementById('helpReplay'),
   toolHint: document.getElementById('toolHint'),
   inspector: document.getElementById('inspector'),
 };
@@ -926,6 +932,7 @@ function computePlan() {
   // Solve on place numbers, then report map indices.
   const onMap = (c) => ({ ...c, stations: c.stations.map((i) => sources[i]), worstAt: sources[c.worstAt] });
   state.plan = {
+    all,
     now: onMap(coverage(dist, [station])),
     greedy: onMap(greedyStations(dist, station, k)),
     keep: small && k > 1 ? onMap(exactStations(dist, k, [station])) : null,
@@ -958,6 +965,96 @@ function roadLabel(road) {
   return `${road.name || 'Campus road'}, ${na === nb ? 'near ' + na : na + ' – ' + nb}`;
 }
 
+/* ---------------- Response map ----------------
+   Colours every road by how long help takes to arrive, using the all-pairs
+   table. The colours spread outwards in arrival order.                     */
+
+const WAVE_MS = 1500;
+let waveKey = null;
+let waveOn = false;
+let waveFrame = 0;
+
+/* The plan shown on the map: the one clicked, else the recommended one. */
+function shownPlan(plan) {
+  return plan[state.planView] ? state.planView : plan.keep ? 'keep' : plan.exact ? 'exact' : 'greedy';
+}
+
+/* Shortest time from the nearest station to every place and junction. */
+function arrivalTimes(plan) {
+  const { stations } = plan[shownPlan(plan)];
+  return state.places.map((_, i) => Math.min(...stations.map((s) => plan.all[s][i])));
+}
+
+function bandLimits() {
+  return state.unit === 's' ? [60, 120, 180] : [5, 10, 15];
+}
+
+function bandOf(t) {
+  const at = bandLimits().findIndex((limit) => t <= limit);
+  return at < 0 ? 3 : at;
+}
+
+function wantsMotion() {
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function renderHelpBoard() {
+  cancelAnimationFrame(waveFrame);
+  const plan = state.tab === 'plan' ? state.plan : null;
+  els.helpBoard.hidden = !plan || state.editMode;
+  if (!plan) return;
+  const shown = plan[shownPlan(plan)];
+  const reached = Number.isFinite(shown.worst);
+  els.helpLabel.textContent = reached ? 'Help reaches every place within' : 'Some places cannot be reached';
+  const [a, b, c] = bandLimits().map((t) => (state.unit === 's' ? t / 60 : t));
+  els.helpScale.innerHTML = [`0–${a}`, `${a}–${b}`, `${b}–${c}`, `${c}+ min`]
+    .map((text, i) => `<span><i class="band-${i}"></i>${text}</span>`).join('');
+  const show = (t) => { els.helpClock.textContent = reached ? formatTime(t, false) : '–'; };
+  show(shown.worst);
+  if (!waveOn || !reached || !wantsMotion()) return;
+  const start = performance.now();
+  const tick = (now) => {
+    const part = clamp((now - start) / WAVE_MS, 0, 1);
+    show(Math.round(shown.worst * part));
+    if (part < 1) waveFrame = requestAnimationFrame(tick);
+  };
+  waveFrame = requestAnimationFrame(tick);
+}
+
+/* Play the spread only when the plan or the conditions change. */
+function checkWave() {
+  const key = state.tab === 'plan' && state.plan
+    ? [state.scenario, state.places.length, ...state.plan[shownPlan(state.plan)].stations].join() : null;
+  waveOn = key !== null && key !== waveKey;
+  waveKey = key;
+}
+
+/* One vehicle drives a new route once, to show its direction. */
+let runKey = null;
+
+function runRoute() {
+  const route = state.tab === 'planner' && !state.editMode && state.route && state.route.kind === 'ok' ? state.route : null;
+  const key = route ? route.path.join() : null;
+  const isNew = key !== null && key !== runKey;
+  runKey = key;
+  if (!isNew || route.path.length < 2 || !wantsMotion()) return;
+  const points = route.edgeIds.flatMap((id, i) => {
+    const road = getRoad(id);
+    const a = getPlace(road.a);
+    const b = getPlace(road.b);
+    const line = road.path || [[a.x, a.y], [b.x, b.y]];
+    return road.a === route.path[i] ? line : [...line].reverse();
+  });
+  const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  dot.setAttribute('class', 'route-runner');
+  dot.setAttribute('r', '6');
+  dot.innerHTML = `<animateMotion dur="1.4s" begin="indefinite" fill="freeze" calcMode="linear" path="M${points.map((p) => p.join(' ')).join('L')}" />`;
+  els.svg.querySelector('#edgeLayer').appendChild(dot);
+  const move = dot.firstElementChild;
+  move.addEventListener('endEvent', () => dot.remove());
+  move.beginElement();
+}
+
 function renderPlan() {
   els.countBtns.forEach((btn) => {
     const on = Number(btn.dataset.count) === state.stationCount;
@@ -978,22 +1075,23 @@ function renderPlan() {
   }
 
   const mins = (v) => (Number.isFinite(v) ? formatTime(v) : 'not reachable');
-  const card = (title, c, cls) => `<div class="algo-row ${cls}">
-    <div class="algo-main">
-      <span class="algo-badge">${title}</span>
+  const shown = shownPlan(plan);
+  const card = (title, c, key) => `<button class="algo-row plan-row" type="button" data-plan="${key}" aria-pressed="${key === shown}">
+    <span class="algo-main">
+      <span class="algo-badge">${title}${key === 'keep' ? ' <em>Recommended</em>' : ''}</span>
       <span class="algo-role">${esc(c.stations.map(tracePlaceName).join(' + '))}</span>
       <span class="algo-role">Hardest to reach: ${esc(tracePlaceName(c.worstAt))}</span>
-    </div>
-    <div class="algo-nums">
+    </span>
+    <span class="algo-nums">
       <span class="algo-ms plan-worst">${mins(c.worst)}</span>
       <span class="algo-big-o">${Number.isFinite(c.avg) ? 'average ' + formatTime(c.avg, false) : 'some places cut off'}</span>
-    </div>
-  </div>`;
+    </span>
+  </button>`;
 
-  let html = '<div class="algo-stack">' + card('Today', plan.now, '');
-  if (plan.keep) html += card('Keep today, add the best', plan.keep, 'is-best');
-  if (plan.exact) html += card('Best from scratch (exact search)', plan.exact, plan.keep ? '' : 'is-best');
-  if (plan.greedy.stations.length > 1) html += card('Greedy: keep today, add farthest', plan.greedy, '');
+  let html = '<div class="algo-stack">' + card('Today', plan.now, 'now');
+  if (plan.keep) html += card('Keep today, add the best', plan.keep, 'keep');
+  if (plan.exact) html += card('Best from scratch (exact search)', plan.exact, 'exact');
+  if (plan.greedy.stations.length > 1) html += card('Greedy: keep today, add farthest', plan.greedy, 'greedy');
   html += '</div>';
 
   if (plan.critical) {
@@ -1805,7 +1903,7 @@ function pillWidth(text) {
 function renderMap() {
   const byId = new Map(state.places.map((p) => [p.id, p]));
   const plan = state.tab === 'plan' ? state.plan : null;
-  const stations = new Set(plan ? (plan.keep || plan.exact || plan.greedy).stations.map((i) => state.places[i].id) : []);
+  const stations = new Set(plan ? plan[shownPlan(plan)].stations.map((i) => state.places[i].id) : []);
   const criticalId = plan && plan.critical && plan.critical[0] ? plan.critical[0].roadId : null;
   const route = !plan && state.route && state.route.kind === 'ok' ? state.route : null;
   const routeEdges = new Set(route ? route.edgeIds : []);
@@ -1818,6 +1916,19 @@ function renderMap() {
   els.demoBackdrop.toggleAttribute('hidden', state.backdrop !== 'demo');
   els.nustBackdrop.toggleAttribute('hidden', state.backdrop !== 'nust');
   els.mapCredit.hidden = state.backdrop !== 'nust';
+  const arrive = new Map();
+  let lastArrival = 1;
+  let hardestId = null;
+  if (plan) {
+    const times = arrivalTimes(plan);
+    state.places.forEach((p, i) => arrive.set(p.id, times[i]));
+    lastArrival = Math.max(1, ...times.filter(Number.isFinite));
+    hardestId = state.places[plan[shownPlan(plan)].worstAt].id;
+  }
+  // Colour by arrival time, and delay each colour until help gets there.
+  const reach = (t) => (Number.isFinite(t)
+    ? { cls: ` band-${bandOf(t)}`, delay: `style="--at:${(t / lastArrival).toFixed(3)}"` }
+    : { cls: ' band-none', delay: '' });
   let baseEdges = '';
   let routeOverlay = '';
   let labels = '';
@@ -1833,12 +1944,13 @@ function renderMap() {
     const onRoute = routeEdges.has(road.id);
     const isSelected = state.selected && state.selected.type === 'road' && state.selected.id === road.id;
 
-    const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed ? ' is-slowed' : '') + (road.id === criticalId ? ' is-critical' : '') + (isSelected ? ' is-selected' : '');
+    const lineClass = 'road-line' + (isClosed ? ' is-closed' : isSlowed && !plan ? ' is-slowed' : '') + (road.id === criticalId ? ' is-critical' : '') + (isSelected ? ' is-selected' : '');
+    const near = plan && !isClosed ? reach((arrive.get(road.a) + arrive.get(road.b)) / 2) : { cls: '', delay: '' };
     const points = road.path || [[a.x, a.y], [b.x, b.y]];
     const coords = `points="${points.map((q) => q.join(',')).join(' ')}"`;
 
     baseEdges += `<polyline class="road-casing" ${coords} />`;
-    baseEdges += `<polyline class="${lineClass}" ${coords} />`;
+    baseEdges += `<polyline class="${lineClass}${near.cls}" ${near.delay} ${coords} />`;
     baseEdges += `<polyline class="road-hit" data-edge-id="${road.id}" ${coords} />`;
 
     if (road.oneway) {
@@ -1872,7 +1984,9 @@ function renderMap() {
   }
 
   // Markers grow more slowly than the map, so zooming in separates them.
-  const markerScale = Math.pow(view.zoom, -0.6).toFixed(3);
+  // On a phone, markers are larger and only the important names show until you zoom in.
+  const compact = els.mapFrame.clientWidth < 640;
+  const markerScale = Math.pow(view.zoom, -0.6) * (compact && detailed ? 1.9 : 1);
   let nodes = '';
   if (detailed) {
     for (const p of state.places) {
@@ -1883,7 +1997,8 @@ function renderMap() {
   }
   for (const place of state.places) {
     if (!isPlace(place)) continue;
-    const name = displayName(place);
+    const isHardest = place.id === hardestId;
+    const name = displayName(place) + (isHardest && Number.isFinite(arrive.get(place.id)) ? '  ' + formatTime(arrive.get(place.id), false) : '');
     const isSelected = state.selected && state.selected.type === 'place' && state.selected.id === place.id;
     const isPending = state.pendingRoadFrom === place.id;
     const onRoute = routePath.includes(place.id);
@@ -1899,7 +2014,7 @@ function renderMap() {
       letter = 'A';
       radius = 13;
     } else if (isEnd) {
-      fill = '#E1542B';
+      fill = '#C9431C';
       letter = 'B';
       radius = 13;
     } else if (route && route.tour && route.tour.ids.includes(place.id)) {
@@ -1921,16 +2036,16 @@ function renderMap() {
       ? `<text class="node-letter" y="4" aria-hidden="true">${letter}</text>`
       : '';
     const tagW = nodeLabelWidth(name);
-    const tagClass = 'node' + (isSelected ? ' is-selected' : '') + (isPending ? ' is-pending' : '') + (onRoute ? ' is-route' : '');
+    const tagClass = 'node' + (isSelected ? ' is-selected' : '') + (isPending ? ' is-pending' : '') + (onRoute ? ' is-route' : '') + (isHardest ? ' is-hardest' : '');
 
-    nodes += `<g class="${tagClass}" data-node-id="${place.id}" transform="translate(${place.x.toFixed(1)} ${place.y.toFixed(1)}) scale(${markerScale})">
+    nodes += `<g class="${tagClass}" data-node-id="${place.id}" transform="translate(${place.x.toFixed(1)} ${place.y.toFixed(1)}) scale(${(compact && detailed && !letter && !isHardest ? markerScale / 1.4 : markerScale).toFixed(3)})">
       ${halo}
       <circle class="node-dot" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="3" />
       ${letterEl}
-      <g transform="translate(${place.lx || 0} ${place.ly ? place.ly : radius + 18})">
+      ${compact && detailed && view.zoom < 2 && !letter && !isHardest && !isSelected ? '' : `<g transform="translate(${place.lx || 0} ${place.ly ? place.ly : radius + 18})">
         <rect class="node-tag-bg" x="${(-tagW / 2).toFixed(1)}" y="-11" width="${tagW.toFixed(1)}" height="22" rx="6" />
         <text class="node-tag-text" y="4">${esc(name)}</text>
-      </g>
+      </g>`}
     </g>`;
   }
 
@@ -2086,7 +2201,12 @@ function refresh(opts = {}) {
   renderModeButtons();
   renderCheckpoints();
   renderToolbar();
+  checkWave();
+  els.mapFrame.dataset.view = state.tab;
+  els.mapFrame.classList.toggle('is-wave', waveOn);
   renderMap();
+  renderHelpBoard();
+  runRoute();
   renderRouteBoard();
   if (state.tab === 'lab') {
     renderLabPanel();
@@ -2954,11 +3074,35 @@ els.resetBtn.addEventListener('click', () => {
   if (state.tab === 'lab') startScalingBench();
 });
 
+els.planMount.addEventListener('click', (evt) => {
+  const row = evt.target.closest('[data-plan]');
+  if (!row) return;
+  state.planView = row.dataset.plan;
+  refresh();
+  els.planMount.querySelector(`[data-plan="${state.planView}"]`)?.focus();
+});
+
+els.helpReplay.addEventListener('click', () => {
+  waveKey = null;
+  refresh();
+});
+
+/* The Maps menu closes after a choice, on Escape, and on a click elsewhere. */
+document.addEventListener('click', (evt) => {
+  if (evt.target.closest('.maps-list button') || !els.mapsMenu.contains(evt.target)) els.mapsMenu.open = false;
+});
+document.addEventListener('keydown', (evt) => {
+  if (evt.key !== 'Escape' || !els.mapsMenu.open) return;
+  els.mapsMenu.open = false;
+  els.mapsMenu.querySelector('summary').focus();
+});
+
 function syncTabs() {
   els.tabBtns.forEach((btn) => {
     const active = btn.dataset.tab === state.tab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
   });
   els.panelPlanner.hidden = state.tab !== 'planner';
   els.panelLab.hidden = state.tab !== 'lab';
@@ -2972,6 +3116,18 @@ els.tabBtns.forEach((btn) => {
     refresh();
     if (state.tab === 'lab' && !state.bench) startScalingBench();
   });
+});
+
+window.addEventListener('resize', () => renderMap());
+
+/* Arrow keys move between tabs. */
+document.querySelector('.tabs').addEventListener('keydown', (evt) => {
+  const step = evt.key === 'ArrowRight' ? 1 : evt.key === 'ArrowLeft' ? -1 : 0;
+  const at = els.tabBtns.indexOf(document.activeElement);
+  if (!step || at < 0) return;
+  const next = els.tabBtns[(at + step + els.tabBtns.length) % els.tabBtns.length];
+  next.focus();
+  next.click();
 });
 
 /* ---------------- Start ---------------- */
